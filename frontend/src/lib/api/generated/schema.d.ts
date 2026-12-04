@@ -4,6 +4,118 @@
  */
 
 export interface paths {
+    "/api/v1/admin/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put: operations["update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addVariant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/variants/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateVariant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/variants/{code}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changePrice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/variants/{code}/skus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addSku"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/variants/{code}/skus/{skuCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeSku"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -25,11 +137,110 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AddSkuRequest: {
+            gtin?: string;
+            size: string;
+            /** Format: int32 */
+            sizeOrder: number;
+        };
+        AddVariantRequest: {
+            code: string;
+            /** @enum {string} */
+            colorFamily: "BLACK" | "WHITE" | "GREY" | "RED" | "BLUE" | "GREEN" | "YELLOW" | "ORANGE" | "PINK" | "PURPLE" | "BROWN" | "BEIGE" | "MULTI";
+            colorName: string;
+            price: components["schemas"]["PriceRequest"];
+        };
+        CategoryResponse: {
+            name: string;
+            path: string;
+        };
         MetaResponse: {
             apiVersion: string;
             name: string;
             /** Format: date-time */
             serverTime: string;
+        };
+        MoneyResponse: {
+            /** Format: int64 */
+            amount: number;
+            currency: string;
+        };
+        PriceRequest: {
+            /** Format: int64 */
+            listPrice: number;
+            /** Format: date-time */
+            saleEndsAt?: string;
+            /** Format: int64 */
+            salePrice?: number;
+            /** Format: date-time */
+            saleStartsAt?: string;
+        };
+        PriceResponse: {
+            currentPrice: components["schemas"]["MoneyResponse"];
+            /** Format: int32 */
+            discountPercent: number;
+            listPrice: components["schemas"]["MoneyResponse"];
+            /** Format: date-time */
+            saleEndsAt?: string;
+            salePrice?: components["schemas"]["MoneyResponse"];
+            /** Format: date-time */
+            saleStartsAt?: string;
+        };
+        ProductDetailsRequest: {
+            care: string;
+            category: string;
+            description: string;
+            excludedFromPromotions?: boolean;
+            /** @enum {string} */
+            gender: "MEN" | "WOMEN" | "KIDS" | "UNISEX";
+            material: string;
+            /** Format: int32 */
+            maxQuantityPerOrder?: number;
+            name: string;
+            slug: string;
+            sport?: string;
+        };
+        ProductResponse: {
+            care: string;
+            category: components["schemas"]["CategoryResponse"];
+            /** Format: date-time */
+            createdAt: string;
+            description: string;
+            excludedFromPromotions: boolean;
+            /** @enum {string} */
+            gender: "MEN" | "WOMEN" | "KIDS" | "UNISEX";
+            id: string;
+            material: string;
+            /** Format: int32 */
+            maxQuantityPerOrder: number;
+            name: string;
+            slug: string;
+            sport?: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+            /** Format: date-time */
+            updatedAt: string;
+            variants: components["schemas"]["VariantResponse"][];
+        };
+        SkuResponse: {
+            code: string;
+            gtin?: string;
+            size: string;
+            /** Format: int32 */
+            sizeOrder: number;
+        };
+        UpdateVariantRequest: {
+            /** @enum {string} */
+            colorFamily: "BLACK" | "WHITE" | "GREY" | "RED" | "BLUE" | "GREEN" | "YELLOW" | "ORANGE" | "PINK" | "PURPLE" | "BROWN" | "BEIGE" | "MULTI";
+            colorName: string;
+        };
+        VariantResponse: {
+            code: string;
+            /** @enum {string} */
+            colorFamily: "BLACK" | "WHITE" | "GREY" | "RED" | "BLUE" | "GREEN" | "YELLOW" | "ORANGE" | "PINK" | "PURPLE" | "BROWN" | "BEIGE" | "MULTI";
+            colorName: string;
+            price: components["schemas"]["PriceResponse"];
+            skus: components["schemas"]["SkuResponse"][];
         };
     };
     responses: never;
@@ -40,6 +251,219 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductDetailsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductDetailsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+        };
+    };
+    addVariant: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddVariantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+        };
+    };
+    updateVariant: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                id: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVariantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+        };
+    };
+    changePrice: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                id: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+        };
+    };
+    addSku: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                id: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSkuRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+        };
+    };
+    removeSku: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                id: string;
+                code: string;
+                skuCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     meta: {
         parameters: {
             query?: never;

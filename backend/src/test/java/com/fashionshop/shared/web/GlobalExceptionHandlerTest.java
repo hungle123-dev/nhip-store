@@ -3,21 +3,28 @@ package com.fashionshop.shared.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fashionshop.shared.domain.DomainException;
+import com.fashionshop.shared.domain.ErrorCategory;
 import com.fashionshop.shared.domain.ErrorCode;
+import com.fashionshop.shared.domain.StaleVersionException;
 import com.fashionshop.shared.security.SecurityConfigTestAccess;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Every error leaves the API as RFC 9457 Problem Details with a {@code code} (lesson G4.03 8, 14.2). */
@@ -37,6 +44,14 @@ class GlobalExceptionHandlerTest {
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("OUT_OF_STOCK");
         assertThat(result).bodyJson().extractingPath("$.type").isEqualTo("https://nhip.example/problems/out-of-stock");
         assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("Size 42 vừa hết.");
+    }
+
+    @Test
+    void refusalByMethodSecurityIs403NotA500() {
+        var result = mvc.get().uri("/api/v1/probe/method-security").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("FORBIDDEN");
     }
 
     @Test
@@ -103,14 +118,45 @@ class GlobalExceptionHandlerTest {
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("NOT_FOUND");
     }
 
+    @Test
+    void everyCategoryHasAnHttpStatus() {
+        assertThat(GlobalExceptionHandler.statusOf(ErrorCategory.NOT_FOUND)).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(GlobalExceptionHandler.statusOf(ErrorCategory.CONFLICT)).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(GlobalExceptionHandler.statusOf(ErrorCategory.RULE_VIOLATION))
+                .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(GlobalExceptionHandler.statusOf(ErrorCategory.STALE_VERSION))
+                .isEqualTo(HttpStatus.PRECONDITION_FAILED);
+    }
+
+    @Test
+    void missingIfMatchIs428() {
+        var result = mvc.put().uri("/api/v1/probe/versioned").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.PRECONDITION_REQUIRED);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("PRECONDITION_REQUIRED");
+    }
+
+    @Test
+    void staleIfMatchIs412() {
+        var result = mvc.put()
+                .uri("/api/v1/probe/versioned")
+                .header("If-Match", "\"3\"")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.PRECONDITION_FAILED);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("STALE_VERSION");
+    }
+
+    @Test
+    void concurrentCommitIs412() {
+        var result = mvc.put().uri("/api/v1/probe/lost-race").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.PRECONDITION_FAILED);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("STALE_VERSION");
+    }
+
     enum ProbeError implements ErrorCode {
-        OUT_OF_STOCK(409);
-
-        private final int httpStatus;
-
-        ProbeError(int httpStatus) {
-            this.httpStatus = httpStatus;
-        }
+        OUT_OF_STOCK;
 
         @Override
         public String code() {
@@ -118,8 +164,8 @@ class GlobalExceptionHandlerTest {
         }
 
         @Override
-        public int httpStatus() {
-            return httpStatus;
+        public ErrorCategory category() {
+            return ErrorCategory.CONFLICT;
         }
     }
 
@@ -139,6 +185,11 @@ class GlobalExceptionHandlerTest {
             throw new SoldOutException();
         }
 
+        @GetMapping("/api/v1/probe/method-security")
+        void methodSecurity() {
+            throw new AccessDeniedException("Access Denied");
+        }
+
         @GetMapping("/api/v1/probe/boom")
         void boom() {
             throw new IllegalStateException("secret connection string");
@@ -146,5 +197,16 @@ class GlobalExceptionHandlerTest {
 
         @PostMapping("/api/v1/probe/items")
         void create(@Valid @RequestBody CreateItemRequest request) {}
+
+        @PutMapping("/api/v1/probe/versioned")
+        void versioned(@RequestHeader(name = "If-Match", required = false) @Nullable String ifMatch) {
+            long expected = ETags.requireVersion(ifMatch);
+            throw new StaleVersionException("probe", expected, 4);
+        }
+
+        @PutMapping("/api/v1/probe/lost-race")
+        void lostRace() {
+            throw new OptimisticLockingFailureException("row was updated by another transaction");
+        }
     }
 }

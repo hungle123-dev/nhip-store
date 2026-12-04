@@ -1,5 +1,6 @@
 package com.fashionshop;
 
+import static com.tngtech.archunit.base.DescribedPredicate.describe;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -8,32 +9,88 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import jakarta.persistence.Entity;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Rules from docs/engineering/coding-conventions.md 9 that Spring Modulith does not check.
- * Layer packages are module-relative: {@code com.fashionshop.<module>.internal.<layer>}.
+ * Rules from docs/engineering/coding-conventions.md 9 that Spring Modulith does not check. Every business
+ * module has three rings, {@code com.fashionshop.<module>.{domain,application,infrastructure}}, and
+ * dependencies point inwards only (docs/engineering/repo-structure.md 3).
  */
 @AnalyzeClasses(packages = "com.fashionshop", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 
+    /** Lesson G3.07 6: the domain uses the JDK and nothing else, so its rules outlive any framework. */
     @ArchTest
-    static final ArchRule domainIsFrameworkFree = noClasses()
+    static final ArchRule domainIsPlainJava = classes()
             .that()
-            .resideInAPackage("..internal.domain..")
+            .resideInAPackage("..domain..")
             .should()
-            .dependOnClassesThat()
-            .resideInAnyPackage("org.springframework..", "..internal.web..", "..internal.persistence..")
-            .because("the domain holds business rules only (hexagonal core)");
+            .onlyDependOnClassesThat()
+            .resideInAnyPackage("java..", "org.jspecify..", "..domain..")
+            .because("the domain holds business rules only; storage and HTTP are adapters (lesson G3.07 6, 8.4)");
 
     @ArchTest
-    static final ArchRule webDoesNotTouchPersistence = noClasses()
+    static final ArchRule applicationDoesNotKnowAdapters = noClasses()
             .that()
-            .resideInAPackage("..internal.web..")
+            .resideInAPackage("..application..")
             .should()
             .dependOnClassesThat()
-            .resideInAPackage("..internal.persistence..")
-            .because("controllers go through application services");
+            .resideInAnyPackage(
+                    "..infrastructure..",
+                    "com.fashionshop.shared.web..",
+                    "com.fashionshop.shared.persistence..",
+                    "jakarta.persistence..",
+                    "org.hibernate..",
+                    "org.springframework.data..",
+                    "org.springframework.web..")
+            .because("use cases reach storage and callers only through ports in application.port");
+
+    @ArchTest
+    static final ArchRule webTalksOnlyToDrivingPorts = noClasses()
+            .that()
+            .resideInAPackage("..infrastructure.web..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
+                    "..domain..",
+                    "..application.service..",
+                    "..application.port.driven..",
+                    "..infrastructure.persistence..")
+            .because("controllers call use case interfaces with commands and get views back; the API must not"
+                    + " change when the domain does (lesson G3.07 8.3)");
+
+    @ArchTest
+    static final ArchRule controllersLiveInWeb = classes()
+            .that()
+            .areAnnotatedWith(RestController.class)
+            .and()
+            .resideOutsideOfPackage("com.fashionshop.shared..")
+            .should()
+            .resideInAPackage("..infrastructure.web..")
+            .because("HTTP is a driving adapter");
+
+    @ArchTest
+    static final ArchRule jpaEntitiesLiveInPersistence = classes()
+            .that()
+            .areAnnotatedWith(Entity.class)
+            .should()
+            .resideInAPackage("..infrastructure.persistence..")
+            .andShould()
+            .haveSimpleNameEndingWith("JpaEntity")
+            .because("table mapping is an adapter concern; the domain is not shaped by tables (lesson G3.07 8.4)");
+
+    @ArchTest
+    static final ArchRule onlyPersistenceRestoresAggregates = noClasses()
+            .that()
+            .resideOutsideOfPackages("..infrastructure.persistence..", "..domain..")
+            .should()
+            .callMethodWhere(describe(
+                    "a domain restore() factory",
+                    call -> call.getName().equals("restore")
+                            && call.getTargetOwner().getPackageName().contains(".domain.")))
+            .because("restore() skips the creation rules; new objects go through factories like Product.draft");
 
     @ArchTest
     static final ArchRule transactionalMethodsOnlyInApplicationLayer = methods()
@@ -41,7 +98,7 @@ class ArchitectureTest {
             .areAnnotatedWith(Transactional.class)
             .should()
             .beDeclaredInClassesThat()
-            .resideInAPackage("..internal.application..")
+            .resideInAPackage("..application.service..")
             .because("transaction boundaries belong to use cases");
 
     @ArchTest
@@ -49,7 +106,7 @@ class ArchitectureTest {
             .that()
             .areAnnotatedWith(Transactional.class)
             .should()
-            .resideInAPackage("..internal.application..")
+            .resideInAPackage("..application.service..")
             .because("transaction boundaries belong to use cases");
 
     @ArchTest

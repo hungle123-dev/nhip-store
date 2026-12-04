@@ -1,0 +1,95 @@
+package com.fashionshop.catalog.infrastructure.web;
+
+import com.fashionshop.catalog.application.dto.ProductView;
+import com.fashionshop.catalog.application.dto.ProductView.PriceView;
+import com.fashionshop.catalog.application.dto.ProductView.SkuView;
+import com.fashionshop.catalog.application.dto.ProductView.VariantView;
+import com.fashionshop.shared.web.MoneyResponse;
+import java.time.Instant;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/** The admin view of a product. Its version is not in the body: it travels as the {@code ETag} header. */
+record ProductResponse(
+        String id,
+        String slug,
+        String name,
+        String description,
+        String material,
+        String care,
+        CategoryResponse category,
+        ApiGender gender,
+        @Nullable String sport,
+        ApiProductStatus status,
+        int maxQuantityPerOrder,
+        boolean excludedFromPromotions,
+        List<VariantResponse> variants,
+        Instant createdAt,
+        Instant updatedAt) {
+
+    static ProductResponse from(ProductView p) {
+        return new ProductResponse(
+                p.id().toString(),
+                p.slug(),
+                p.name(),
+                p.description(),
+                p.material(),
+                p.care(),
+                new CategoryResponse(p.category().path(), p.category().name()),
+                ApiGender.valueOf(p.gender()),
+                p.sport(),
+                ApiProductStatus.valueOf(p.status()),
+                p.maxQuantityPerOrder(),
+                p.excludedFromPromotions(),
+                p.variants().stream().map(VariantResponse::of).toList(),
+                p.createdAt(),
+                p.updatedAt());
+    }
+
+    record CategoryResponse(String path, String name) {}
+
+    record VariantResponse(
+            String code, String colorName, ApiColorFamily colorFamily, PriceResponse price, List<SkuResponse> skus) {
+
+        static VariantResponse of(VariantView v) {
+            return new VariantResponse(
+                    v.code(),
+                    v.colorName(),
+                    ApiColorFamily.valueOf(v.colorFamily()),
+                    PriceResponse.of(v.price()),
+                    v.skus().stream().map(SkuResponse::of).toList());
+        }
+    }
+
+    /** {@code currentPrice} and {@code discountPercent} follow BR-02 at the time of the response. */
+    record PriceResponse(
+            MoneyResponse listPrice,
+            @Nullable MoneyResponse salePrice,
+            @Nullable Instant saleStartsAt,
+            @Nullable Instant saleEndsAt,
+            MoneyResponse currentPrice,
+            int discountPercent) {
+
+        static PriceResponse of(PriceView price) {
+            var sale = price.salePrice();
+            return new PriceResponse(
+                    MoneyResponse.vnd(price.listPrice()),
+                    sale == null ? null : MoneyResponse.vnd(sale),
+                    price.saleStartsAt(),
+                    price.saleEndsAt(),
+                    MoneyResponse.vnd(price.currentPrice()),
+                    price.discountPercent());
+        }
+    }
+
+    record SkuResponse(
+            String code,
+            String size,
+            int sizeOrder,
+            @Nullable String gtin) {
+
+        static SkuResponse of(SkuView sku) {
+            return new SkuResponse(sku.code(), sku.size(), sku.sizeOrder(), sku.gtin());
+        }
+    }
+}

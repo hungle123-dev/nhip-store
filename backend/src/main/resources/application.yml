@@ -16,6 +16,8 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+        # Loads the colourways or sizes of up to 50 parents in one IN query instead of one query each (N+1).
+        default_batch_fetch_size: 50
   flyway:
     # Infrastructure tables live in the `platform` schema; each module adds its own schema
     # through its own migrations (docs/engineering/coding-conventions.md 4).
@@ -56,6 +58,10 @@ springdoc:
   paths-to-match: /api/**
   default-produces-media-type: application/json
   writer-with-order-by-keys: true
+
+shop:
+  catalog:
+    max-quantity-per-order: 5 # BR-10 ⚙5
 
 logging:
   level:

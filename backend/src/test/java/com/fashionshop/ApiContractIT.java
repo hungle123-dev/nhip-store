@@ -7,8 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,15 +16,14 @@ import tools.jackson.databind.json.JsonMapper;
  * (docs/engineering/coding-conventions.md 3.1). Regenerate with {@code -Dcontracts.write=true}
  * after an intended change; CI compares the committed file against the base branch with oasdiff.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration.class)
-class ApiContractTest {
+@IntegrationTest
+class ApiContractIT {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final RestClient http;
 
-    ApiContractTest(@Value("${local.server.port}") int port) {
+    ApiContractIT(@Value("${local.server.port}") int port) {
         this.http = RestClient.create("http://localhost:" + port);
     }
 

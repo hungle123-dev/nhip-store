@@ -1,6 +1,8 @@
 package com.fashionshop.shared.web;
 
 import com.fashionshop.shared.domain.DomainException;
+import com.fashionshop.shared.domain.ErrorCategory;
+import com.fashionshop.shared.domain.SharedError;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
@@ -8,11 +10,13 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -33,9 +37,48 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DomainException.class)
     ProblemDetail handleDomain(DomainException ex) {
         var errorCode = ex.errorCode();
-        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.valueOf(errorCode.httpStatus()), ex.getMessage());
+        var problem = ProblemDetail.forStatusAndDetail(statusOf(errorCode.category()), ex.getMessage());
         decorate(problem, errorCode.code());
         log.warn("Business rule rejected request code={} message={}", errorCode.code(), ex.getMessage());
+        return problem;
+    }
+
+    /** The only place that turns a business error category into HTTP (lesson G4.01 5.2, 5.3). */
+    static HttpStatus statusOf(ErrorCategory category) {
+        return switch (category) {
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CONFLICT -> HttpStatus.CONFLICT;
+            case RULE_VIOLATION -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case STALE_VERSION -> HttpStatus.PRECONDITION_FAILED;
+        };
+    }
+
+    @ExceptionHandler(PreconditionRequiredException.class)
+    ProblemDetail handlePreconditionRequired(PreconditionRequiredException ex) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage());
+        decorate(problem, "PRECONDITION_REQUIRED");
+        return problem;
+    }
+
+    /** Two edits committed at the same moment: the database version check caught the loser. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail handleConcurrentEdit(OptimisticLockingFailureException ex) {
+        log.warn("Concurrent edit rejected: {}", ex.getMessage());
+        var problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.PRECONDITION_FAILED, "Dữ liệu vừa được người khác thay đổi. Hãy tải lại rồi sửa tiếp.");
+        decorate(problem, SharedError.STALE_VERSION.code());
+        return problem;
+    }
+
+    /**
+     * {@code @PreAuthorize} on a use case refused the caller. URL rules usually stop them earlier; this is the
+     * second line (architecture.md 9). Without it the catch-all below would turn a refusal into a 500.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+        log.warn("Access denied by method security: {}", ex.getMessage());
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Bạn không có quyền làm việc này.");
+        decorate(problem, "FORBIDDEN");
         return problem;
     }
 

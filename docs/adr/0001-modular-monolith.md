@@ -14,12 +14,12 @@
 ## Các lựa chọn đã cân nhắc
 1. **Monolith phân tầng (controller → service → repository) không chia module:** nhanh lúc đầu. Nhưng không có ranh giới, dễ thành "big ball of mud", và sau này khó tách service.
 2. **Microservices ngay từ đầu (mỗi context một service, mỗi service một DB):** "trông xịn". Nhưng giữ hàng + tạo đơn thành bài toán transaction phân tán (phải dùng saga), phải vận hành 6–10 service với ngân sách 10 USD, debug khó. Toàn bộ chi phí phải trả ngay khi chưa có lợi ích nào.
-3. **Modular monolith với Spring Modulith:** một artifact, một DB. Module tách theo package, có `internal`. Ranh giới được **kiểm tra tự động** (`ApplicationModules.verify()`). Giao tiếp giữa module bằng event có lưu bền (outbox sẵn có).
+3. **Modular monolith với Spring Modulith:** một artifact, một DB. Module tách theo package; mọi package con là nội bộ (bố cục bên trong: [ADR-0011](0011-three-ring-module-layout.md)). Ranh giới được **kiểm tra tự động** (`ApplicationModules.verify()`). Giao tiếp giữa module bằng event có lưu bền (outbox sẵn có).
 4. **Modular monolith với mỗi module là một Maven module:** ranh giới cứng hơn. Nhưng build phức tạp, đổi ranh giới tốn công, chưa cần.
 
 ## Quyết định
 Chọn **(3)**. Quy tắc cụ thể:
-- Mỗi bounded context là một package cấp 1 dưới `com.<org>.fashionshop`. Chỉ package gốc là public; mọi thứ khác nằm trong `internal`.
+- Mỗi bounded context là một package cấp 1 dưới `com.<org>.fashionshop`. Chỉ package gốc (và `@NamedInterface`) là public; mọi package con là nội bộ, Spring Modulith kiểm tra.
 - Mỗi module sở hữu bảng riêng (đặt prefix theo module hoặc dùng schema riêng). Không JOIN chéo module trong code.
 - Gọi đồng bộ giữa module chỉ khi cần câu trả lời ngay trong request. Còn lại dùng event (`@ApplicationModuleListener`).
 - CI fail nếu `verify()` fail.

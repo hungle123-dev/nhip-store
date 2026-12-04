@@ -21,6 +21,8 @@
 | [0007](adr/0007-auth-session-and-domains.md) | Cookie HttpOnly cùng origin, FE proxy `/api` về backend | Chấp nhận |
 | [0008](adr/0008-gender-as-attribute-category-by-type.md) | Giới tính là thuộc tính sản phẩm, cây danh mục theo loại hàng | Chấp nhận |
 | [0009](adr/0009-spring-in-application-layer.md) | Annotation Spring ở tầng application, domain thuần Java | Chấp nhận |
+| [0010](adr/0010-pure-domain-separate-persistence-model.md) | Domain thuần Java, class JPA và mapper ở persistence, web chỉ thấy application | Chấp nhận |
+| [0011](adr/0011-three-ring-module-layout.md) | Module ba vòng domain / application / infrastructure, port vào là interface use case | Chấp nhận |
 
 Mẫu ADR mới: [adr/0000-template.md](adr/0000-template.md).
 
