@@ -2,7 +2,6 @@ name: backend
 
 on:
   pull_request:
-    paths: ["backend/**", "contracts/**", ".github/workflows/backend.yml"]
   push:
     branches: [main]
     paths: ["backend/**", "contracts/**", ".github/workflows/backend.yml"]
@@ -15,7 +14,31 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  # Runs on every PR so `backend-verify` can be a required status check. When nothing relevant changed,
+  # `backend-verify` is skipped, and GitHub treats a skipped required job as passing.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ github.event_name == 'push' || steps.filter.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'contracts/**'
+              - '.github/workflows/backend.yml'
+
+  backend-verify:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
