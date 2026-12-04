@@ -5,6 +5,7 @@
 | Đã duyệt | 0.5 | <bạn> | <bạn> (vai Product Owner) | 2026-12-04 |
 
 > Tên thương hiệu tạm: **NHỊP** (xem Q1). Luật nghiệp vụ chi tiết: [phụ lục E](#e-luật-nghiệp-vụ-br). Nghiên cứu đầu vào: [../research/01-adidas-research.md](../research/01-adidas-research.md).
+> Hành vi chính xác từng yêu cầu (biên, lỗi, trạng thái, test kiểm chứng): [srs.md](srs.md).
 > PRD này nói **cái gì** và **vì sao**. Còn **làm thế nào** thì xem [../architecture/architecture.md](../architecture/architecture.md) và [../adr/](../adr/).
 
 ---

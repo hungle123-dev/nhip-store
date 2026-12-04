@@ -3,7 +3,10 @@
 Đọc theo thứ tự:
 
 1. **Nghiên cứu**: [research/01-adidas-research.md](research/01-adidas-research.md): học gì từ adidas.com.vn
-2. **Sản phẩm**: [product/prd.md](product/prd.md): làm gì, cho ai, đo thành công thế nào, các mốc M0–M9
+2. **Sản phẩm**:
+   - [product/prd.md](product/prd.md): làm gì, cho ai, đo thành công thế nào, các mốc M0–M9
+   - [product/srs.md](product/srs.md): hệ thống phải làm chính xác gì (câu EARS có ID, biên, lỗi, test kiểm chứng); viết theo từng mốc, trước khi code
+  - [product/srs-learning.md](product/srs-learning.md): mỗi ID của SRS học được gì (bài và mục cần đọc, câu hỏi "vì sao", bẫy, test)
 3. **Kiến trúc**: [architecture/architecture.md](architecture/architecture.md): C4, module, ERD, các luồng quan trọng, API
 4. **Kỹ thuật**:
    - [engineering/repo-structure.md](engineering/repo-structure.md): cấu trúc repo, mẫu module, đặt file mới ở đâu

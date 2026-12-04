@@ -1,0 +1,1088 @@
+# Học gì từ từng yêu cầu SRS
+
+| Trạng thái | Phiên bản | Đi kèm |
+|---|---|---|
+| Đang review | 0.1 | [SRS](srs.md) v0.3 |
+
+Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
+
+- **Bài:** mục cần đọc trong `D:\LearningSE\Lessons` trước khi làm. Đọc đúng các mục này là đủ cho ID đó.
+- **Học được:** kỹ năng làm được sau khi xong, viết bằng động từ.
+- **Vì sao?:** câu hỏi "tại sao" mà người phỏng vấn hay hỏi. Bấm vào để xem đáp án, nhưng hãy tự trả lời trước.
+- **Bẫy:** lỗi hay mắc khi làm đúng ID này.
+- **Kiểm chứng:** test chứng minh, lấy từ cột Kiểm chứng của SRS.
+
+Cách dùng: trước khi code một ID, đọc phần **Bài**. Trước khi mở PR, trả lời các câu **Vì sao?** mà không mở đáp án. Câu nào không trả lời được thì đọc lại mục bài tương ứng.
+
+Số mục lấy theo đề mục của bài tại thời điểm viết. Bài đổi mục thì sửa file này. `task srs:check` báo lỗi nếu một ID còn hiệu lực trong SRS chưa có thẻ ở đây.
+
+---
+
+## 1. Quy ước chung của API (GEN)
+
+### GEN-01 · Lỗi theo Problem Details ✅
+- **Bài:** G4.01 §6; G4.03 §8
+- **Học được:** trả mọi lỗi theo một khuôn RFC 9457 từ một chỗ duy nhất (`@RestControllerAdvice`), có `code` ổn định cho client.
+- **Bẫy:** client rẽ nhánh theo `title` hay `detail`. Hai trường đó là chữ cho người đọc và sẽ đổi; chỉ `code` là hợp đồng.
+- **Kiểm chứng:** `GlobalExceptionHandlerTest`
+
+<details><summary>Vì sao cần <code>code</code> khi đã có HTTP status?</summary>
+
+Một status gộp nhiều lỗi khác nhau: 409 có thể là `SLUG_TAKEN`, `VARIANT_CODE_TAKEN` hay `GTIN_TAKEN`. Giao diện cần biết đúng ô nào để tô đỏ, nên cần một mã ổn định riêng.
+</details>
+<details><summary>Vì sao có <code>traceId</code> trong lỗi?</summary>
+
+Khách chụp màn hình lỗi gửi hỗ trợ. Có `traceId` thì tìm được đúng các dòng log của request đó, không phải đoán theo giờ (G7.01 §7).
+</details>
+
+### GEN-02 · Lỗi lạ không lộ nội tạng ✅
+- **Bài:** G8.01 §14.1; G7.01 §2
+- **Học được:** tách "lỗi cho khách" (500 chung chung) khỏi "lỗi cho dev" (stack trace trong log, nối bằng `traceId`).
+- **Bẫy:** trả `e.getMessage()` ra ngoài. Thông điệp của driver JDBC có thể chứa tên bảng, câu SQL, đường dẫn file.
+- **Kiểm chứng:** `GlobalExceptionHandlerTest#unexpectedErrorHidesInternals`
+
+<details><summary>Stack trace thì có gì nguy hiểm?</summary>
+
+Nó lộ tên thư viện và phiên bản, cấu trúc package, đôi khi câu SQL. Kẻ tấn công dùng đó để chọn lỗ hổng đã biết (A05, A06).
+</details>
+
+### GEN-03 · Body sai thì liệt kê từng trường ✅
+- **Bài:** G8.05 §2.1–2.2; G4.01 §5.3
+- **Học được:** kiểm tra đầu vào ở biên bằng Bean Validation và trả mọi trường lỗi trong một lần.
+- **Bẫy:** chỉ trả lỗi đầu tiên, khiến người dùng sửa xong ô này lại gặp lỗi ô khác.
+- **Kiểm chứng:** `GlobalExceptionHandlerTest#invalidBodyListsFieldViolations`
+
+<details><summary>Đã kiểm ở domain rồi, sao còn kiểm ở request?</summary>
+
+Hai lớp có việc khác nhau. Request kiểm hình dạng (thiếu trường, sai kiểu, quá dài) để trả 400 kèm tên trường. Domain kiểm luật nghiệp vụ và là lớp không bao giờ được bỏ qua, kể cả khi lời gọi không đến từ HTTP.
+</details>
+<details><summary>400 khác 422 ở đâu?</summary>
+
+400: request không đọc được hoặc sai hình dạng. 422: đọc được, đúng hình dạng, nhưng vi phạm luật nghiệp vụ (GEN-14).
+</details>
+
+### GEN-04 · Chưa đăng nhập thì 401 ✅
+- **Bài:** G8.03 §3 (mặc định từ chối); G4.01 §5.3 (401 và 403)
+- **Học được:** cấu hình "mặc định từ chối" để endpoint mới quên khai báo quyền vẫn bị chặn.
+- **Bẫy:** mở `permitAll()` cho cả nhánh rồi chặn từng endpoint; endpoint mới quên chặn sẽ mở toang.
+- **Kiểm chứng:** `SecurityConfigTest`, `ProductAdminApiIT#anonymousCallerIs401`
+
+<details><summary>401 khác 403 thế nào?</summary>
+
+401: "tôi không biết bạn là ai", đăng nhập lại có thể giải quyết. 403: "tôi biết bạn là ai, và bạn không được làm việc này", đăng nhập lại cũng vô ích.
+</details>
+
+### GEN-05 · Khách gọi API quản trị thì 403 ✅
+- **Bài:** G8.01 §4; G8.03 §4, §9
+- **Học được:** chặn theo vai trò ở tầng URL và kiểm lại ở controller (phòng thủ nhiều lớp).
+- **Bẫy:** chỉ giấu nút trên giao diện. Ai cũng gọi thẳng API được.
+- **Kiểm chứng:** `SecurityConfigTest#customerCannotUseTheAdminApi`, `ProductAdminControllerTest#customersCannotEditProducts`
+
+<details><summary>Vì sao Broken Access Control đứng đầu OWASP?</summary>
+
+Vì không công cụ nào tự biết "ai được làm gì": đó là luật nghiệp vụ. Mỗi endpoint mới là một cơ hội quên. Lỗi chỉ lộ ra khi có người thử, nên cần test ma trận quyền (G8.03 §11).
+</details>
+
+### GEN-06 · Tiền là số nguyên đồng ✅
+- **Bài:** G0.03 §3.1, §3.5; G0.01 §3.5
+- **Học được:** dùng value object `Money` thay cho `double`, và biết vì sao VND không có phần lẻ.
+- **Bẫy:** `BigDecimal("10.5")` và `BigDecimal("10.50")` không `equals` nhau; `double` cộng sai (`0.1 + 0.2`).
+- **Kiểm chứng:** `MoneyTest`
+
+<details><summary>Vì sao không dùng <code>double</code> cho tiền?</summary>
+
+`double` là số nhị phân, không biểu diễn chính xác được nhiều số thập phân, nên cộng dồn sẽ lệch. Tiền cần chính xác tuyệt đối.
+</details>
+<details><summary>Vì sao trả cả <code>currency</code> khi chỉ có VND?</summary>
+
+Giữ hợp đồng API ổn định nếu sau này bán bằng tiền khác, và để client không phải tự đoán đơn vị. Thêm trường sau này dễ, nhưng đổi kiểu của `amount` thì phá client.
+</details>
+
+### GEN-07 · Phân trang không báo lỗi ✅
+- **Bài:** G4.01 §8.1–8.3
+- **Học được:** chuẩn hóa tham số trang (kẹp vào khoảng hợp lệ) thay vì từ chối; biết offset và cursor khác nhau thế nào.
+- **Bẫy:** cho `size` không giới hạn, một request kéo cả bảng (G8.05 §2.4).
+- **Kiểm chứng:** `PageResponseTest`
+
+<details><summary>Vì sao kẹp giá trị thay vì trả 400?</summary>
+
+Link phân trang hay bị người dùng sửa tay hoặc lưu lại từ bản cũ. Kẹp giá trị giữ trang vẫn chạy mà không mất gì về an toàn, vì kết quả vẫn trong giới hạn.
+</details>
+<details><summary>Khi nào offset bắt đầu hỏng?</summary>
+
+Khi dữ liệu thay đổi giữa hai lần đọc trang: thêm một dòng làm một thẻ bị lặp, xóa một dòng làm một thẻ bị sót. Trang càng sâu, `OFFSET` càng chậm. Cursor (keyset) tránh cả hai.
+</details>
+
+### GEN-08 · Thời gian lưu UTC 🟡
+- **Bài:** G4.01 §7.2; G5.01 §11.4; G0.17 §6.4
+- **Học được:** lưu `timestamptz`, giữ `Instant` trong domain, chỉ đổi múi giờ ở chỗ hiển thị.
+- **Bẫy:** `LocalDateTime` không có múi giờ; server đổi múi giờ là dữ liệu cũ sai lệch mà không ai biết.
+- **Kiểm chứng:** chưa có test riêng, thêm ở slice 2b.
+
+<details><summary>Vì sao domain nhận <code>Instant</code> qua tham số mà không tự gọi <code>Instant.now()</code>?</summary>
+
+Để test điều khiển được thời gian (khung giờ sale, hết hạn) mà không phải `sleep`. ArchUnit chặn việc gọi đồng hồ hệ thống trong code (`noSystemClock`).
+</details>
+
+### GEN-09 · Trả `ETag` ✅
+- **Bài:** G4.01 §10; G4.07 §5.6
+- **Học được:** đưa phiên bản của aggregate ra HTTP bằng `ETag`, để client cầm theo khi sửa.
+- **Bẫy:** sinh ETag bằng hash của body: phải đọc và băm cả tài nguyên mỗi lần, và hai thay đổi trùng nội dung lại cho cùng ETag.
+- **Kiểm chứng:** `ProductAdminControllerTest#createAnswers201WithLocationAndETag`
+
+<details><summary>Vì sao dùng header mà không để <code>version</code> trong body?</summary>
+
+`ETag`/`If-Match` là cơ chế chuẩn của HTTP. Proxy, thư viện client và công cụ đều hiểu nó, và nó tách "điều kiện ghi" khỏi dữ liệu ghi.
+</details>
+
+### GEN-10 · Thiếu `If-Match` thì 428 ✅
+- **Bài:** G4.07 §5.6; G4.01 §5
+- **Học được:** buộc client khai báo mình đang sửa phiên bản nào, thay vì mặc định "ghi đè".
+- **Bẫy:** coi thiếu `If-Match` là "bỏ qua kiểm tra". Client cũ hoặc lười sẽ âm thầm ghi đè người khác.
+- **Kiểm chứng:** `ProductAdminControllerTest#editWithoutIfMatchIs428`
+
+<details><summary>Vì sao 428 mà không phải 400?</summary>
+
+RFC 6585 định nghĩa 428 Precondition Required đúng cho trường hợp này: server yêu cầu request phải có điều kiện. 400 không nói cho client biết phải sửa gì.
+</details>
+
+### GEN-11 · `If-Match` cũ thì 412 ✅
+- **Bài:** G4.07 §5.2–5.6; G0.15 §10
+- **Học được:** cài optimistic locking xuyên từ client tới database.
+- **Bẫy:** tự động thử lại khi gặp 412. Thử lại sẽ ghi đè đúng thay đổi mà cơ chế này sinh ra để bảo vệ; phải để người dùng xem lại.
+- **Kiểm chứng:** `ProductAdminControllerTest#editOfAnOldVersionIs412`, `ProductPersistenceAdapterIT#concurrentEditsOfTheSameVersionLetOnlyOneWin`
+
+<details><summary>Vì sao 412 mà không phải 409?</summary>
+
+412 nói chính xác điều kiện `If-Match` của request đã sai. 409 là xung đột với trạng thái tài nguyên nói chung (ví dụ trùng slug). Client xử lý 412 bằng cách tải lại rồi sửa lại.
+</details>
+<details><summary>Vì sao optimistic mà không phải <code>SELECT ... FOR UPDATE</code>?</summary>
+
+Người sửa có thể mở form 10 phút. Không thể giữ khóa database trong lúc người ta suy nghĩ (G4.07 §5.1). Xung đột giữa các admin cũng hiếm, nên kiểm tra lúc ghi là rẻ nhất.
+</details>
+
+### GEN-12 · Hai lần sửa cùng lúc, chỉ một thắng ✅
+- **Bài:** G4.06 §5.5; G4.07 §5.3; G5.03 §7
+- **Học được:** tái hiện lost update bằng test hai luồng trên PostgreSQL thật.
+- **Bẫy:** test hai luồng chạy tuần tự mà không biết. Phải có vạch xuất phát chung để hai luồng thật sự chen nhau.
+- **Kiểm chứng:** `ProductPersistenceAdapterIT#concurrentEditsOfTheSameVersionLetOnlyOneWin`
+
+<details><summary>Test xanh có chứng minh được "không bao giờ mất cập nhật" không?</summary>
+
+Không. Test chỉ chứng minh lịch xen kẽ đã chạy là đúng (G5.03 §7.3). Chứng minh thật đến từ lập luận: `UPDATE ... WHERE version = ?` là một bước nguyên tử trong database.
+</details>
+
+### GEN-13 · Trùng giá trị duy nhất thì 409 ✅
+- **Bài:** G4.07 §6; G4.12 §3.4
+- **Học được:** dùng unique constraint làm lớp chặn cuối, và dịch lỗi `23505` thành 409 có `code` rõ ràng.
+- **Bẫy:** chỉ kiểm `existsBySlug` rồi lưu (check-then-act). Hai request cùng qua bước kiểm tra trước khi một trong hai kịp lưu.
+- **Kiểm chứng:** `ProductPersistenceAdapterIT#racingSlugIsCaughtByTheUniqueConstraint`, `ProductAdminApiIT#secondProductWithTheSameSlugIs409`
+
+<details><summary>Đã có constraint, sao còn gọi <code>existsBySlug</code> trước?</summary>
+
+Để trả lời sớm và rõ trong trường hợp thường gặp, trước khi tạo ID và dựng aggregate. Constraint là lớp quyết định khi có tranh chấp. Cần cả hai.
+</details>
+<details><summary>Làm sao biết lỗi <code>23505</code> là do slug hay do mã phối màu?</summary>
+
+Đặt tên cho từng constraint (`ux_products_slug`, `ux_product_variants_code`) rồi ánh xạ theo tên. Đây là lý do không để database tự sinh tên constraint.
+</details>
+
+### GEN-14 · Vi phạm luật nghiệp vụ thì 422 ✅
+- **Bài:** G4.01 §5.2–5.4; G0.01 §11
+- **Học được:** xây cây exception của domain (mỗi lỗi một `ErrorCode`, một `ErrorCategory`) để web ánh xạ ra status mà domain không biết HTTP.
+- **Bẫy:** ném `IllegalArgumentException` cho mọi thứ, rồi ánh xạ tất cả thành 400.
+- **Kiểm chứng:** `ProductAdminControllerTest#businessRuleViolationIs422`
+
+<details><summary>Vì sao domain không ném thẳng <code>ResponseStatusException</code>?</summary>
+
+Domain phải là Java thuần (G3.07 §3). Nó chỉ nói "luật nào bị vi phạm". Việc chọn status là của adapter web; đổi sang gRPC thì chỉ adapter đổi.
+</details>
+
+### GEN-15 · Nhật ký kiểm toán ⬜ M6
+- **Bài:** G7.01 §5–6; G8.01 §12; G9.05 §3
+- **Học được:** ghi ai làm gì, khi nào, trước và sau, trong cùng transaction với thay đổi.
+- **Bẫy:** ghi kiểm toán bằng log ứng dụng thường. Log có thể mất, bị xoay vòng, và không truy vấn theo đối tượng được.
+- **Kiểm chứng:** viết ở M6 (module `audit`).
+
+<details><summary>Vì sao kiểm toán chỉ được ghi thêm?</summary>
+
+Nhật ký sửa được thì không còn là bằng chứng. Người có quyền sửa giá cũng có thể sửa luôn dấu vết.
+</details>
+
+---
+
+## 2. Quản trị sản phẩm (CAT)
+
+### CAT-01 · Tạo sản phẩm ở trạng thái `DRAFT` ✅
+- **Bài:** G3.09 §10.2 (factory); G0.03 §6.4; G4.01 §5.2
+- **Học được:** dùng factory `Product.draft(...)` để aggregate hợp lệ ngay từ lúc sinh ra; trả 201 kèm `Location`.
+- **Bẫy:** constructor public cho phép tạo sản phẩm `ACTIVE` mà chưa có phối màu.
+- **Kiểm chứng:** `ProductTest#US22_newProductStartsAsDraftWithoutColourways`, `ProductAdminControllerTest#createAnswers201WithLocationAndETag`
+
+<details><summary>Vì sao ID sinh ở server (UUIDv7) mà không để database tự tăng?</summary>
+
+Domain cần ID ngay lúc tạo, trước khi lưu. UUIDv7 tăng theo thời gian nên index B-tree vẫn chèn gọn ở cuối, khác UUIDv4 ngẫu nhiên (G0.17 §3.4).
+</details>
+<details><summary>Vì sao sinh ra là <code>DRAFT</code> mà không cho chọn trạng thái?</summary>
+
+Sản phẩm mới chưa thể đủ điều kiện bán (CAT-20). Chỉ cho một trạng thái đầu là cách làm cho trạng thái sai không biểu diễn được.
+</details>
+
+### CAT-02 · Giới hạn số lượng mặc định ✅
+- **Bài:** G4.03 §9.1; G3.09 §10.3
+- **Học được:** đưa chính sách cấu hình vào domain qua một đối tượng chính sách (`CatalogPolicy`), không để domain đọc cấu hình.
+- **Kiểm chứng:** `CreateProductServiceTest#createsADraftWithThePolicyLimitWhenNoneIsGiven`
+
+<details><summary>Lưu giá trị mặc định vào sản phẩm, hay để trống và đọc cấu hình mỗi lần?</summary>
+
+Repo lưu vào sản phẩm: lúc tạo, giới hạn chung được chép vào `maxQuantityPerOrder` của sản phẩm, và giới hạn chung cũng là trần cho giá trị admin nhập. Cái giá: đổi cấu hình sau này không tự áp dụng cho sản phẩm cũ. Cái được: mỗi sản phẩm có một con số rõ ràng, đọc là biết, không phụ thuộc cấu hình lúc đọc.
+</details>
+
+### CAT-03 · Cấu hình sai thì không khởi động ✅
+- **Bài:** G4.03 §9.1
+- **Học được:** dùng `@ConfigurationProperties` dạng `record` có `@Min`/`@Max` để app dừng ngay khi cấu hình sai (fail fast).
+- **Bẫy:** đọc `@Value` rời rạc, cấu hình sai chỉ lộ ra khi có request chạm tới.
+- **Kiểm chứng:** `CatalogPropertiesTest`
+
+<details><summary>Vì sao dừng lúc khởi động tốt hơn chạy rồi báo lỗi?</summary>
+
+Lỗi lúc khởi động làm bản deploy hỏng ngay và không nhận traffic. Lỗi lúc chạy chỉ lộ khi có khách chạm tới, có thể vài ngày sau.
+</details>
+
+### CAT-04 · Slug trùng thì 409 ✅
+- **Bài:** G4.07 §6; G0.03 §3.2
+- **Học được:** chuẩn hóa slug (một giá trị, một cách viết) rồi chặn trùng bằng hai lớp; nhận ra "giữ nguyên slug của chính mình" không phải trùng.
+- **Bẫy:** khi cập nhật, kiểm `existsBySlug` mà không loại trừ chính sản phẩm đang sửa, nên sửa mô tả cũng bị báo trùng slug.
+- **Kiểm chứng:** `CreateProductServiceTest#aTakenSlugIsRefusedBeforeAnythingIsSaved`, `UpdateProductDetailsServiceTest`
+
+<details><summary>Vì sao kiểm slug trước khi lưu thay vì chỉ trông vào constraint?</summary>
+
+"Không lưu gì" là một phần của yêu cầu. Kiểm sớm thì không dựng aggregate, không sinh ID, và báo lỗi rẻ hơn.
+</details>
+
+### CAT-05 · Đã đăng bán thì khóa slug ✅
+- **Bài:** G0.03 §6; G3.09 §4.1
+- **Học được:** đặt luật phụ thuộc trạng thái vào trong aggregate.
+- **Kiểm chứng:** `ProductTest#publishedProductKeepsItsSlugSoSharedLinksStillWork`
+
+<details><summary>Vì sao khóa slug mà không cho đổi kèm redirect 301?</summary>
+
+Redirect cần lưu lịch sử slug và xử lý chuỗi redirect. Khóa là cách đơn giản nhất mà vẫn giữ link đã chia sẻ. Có thể mở rộng sau, không phá gì.
+</details>
+
+### CAT-06 · Danh mục phải là loại có thật ✅
+- **Bài:** G3.09 §7.2 (tham chiếu aggregate khác bằng ID); G0.17 §3.5
+- **Học được:** kiểm tra tham chiếu sang aggregate khác ở tầng application; domain chỉ kiểm điều nó tự biết (danh mục là nhóm hay loại).
+- **Bẫy:** để `Product` giữ cả đối tượng `Category`. Sửa danh mục sẽ phải tải mọi sản phẩm.
+- **Kiểm chứng:** `CreateProductServiceTest#anUnknownCategoryIsARuleViolation`, `ProductTest#groupCategoryCannotHoldProducts`, `ProductAdminApiIT#categoryMustBeAnExistingType`
+
+<details><summary>Danh mục không tồn tại, vì sao là 422 mà không phải 404?</summary>
+
+404 dành cho tài nguyên trên URL. Ở đây URL (`/products`) có thật; chỉ một giá trị trong body sai luật. Đó là 422.
+</details>
+
+### CAT-07 · Thêm phối màu, giữ thứ tự ✅
+- **Bài:** G3.09 §4; G4.01 §3
+- **Học được:** thêm entity con qua root, và thiết kế URL cho tài nguyên con (`/products/{id}/variants`).
+- **Kiểm chứng:** `ProductTest#addVariantKeepsDisplayOrder`, `ProductAdminApiIT#US22_adminBuildsAProductStepByStepWithETags`
+
+<details><summary>Vì sao phối màu không có repository riêng?</summary>
+
+Phối màu nằm trong aggregate `Product`. Mỗi aggregate root chỉ có một repository (G3.09 §10.1). Có repository riêng thì ai cũng lưu phối màu mà không qua luật của sản phẩm.
+</details>
+
+### CAT-08 · Mã phối màu duy nhất toàn hệ thống ✅
+- **Bài:** G3.09 §4.1 (giới hạn của aggregate); G4.07 §6
+- **Học được:** phân biệt luật trong một aggregate (domain tự giữ) với luật xuyên aggregate (cần database).
+- **Kiểm chứng:** `AddVariantServiceTest#aCodeUsedByAnyProductIsRefused`, `ProductTest#variantCodeIsUniqueWithinAProduct`
+
+<details><summary>Vì sao <code>Product</code> không tự đảm bảo mã duy nhất toàn hệ thống được?</summary>
+
+Aggregate chỉ thấy dữ liệu của chính nó. Luật "trên mọi sản phẩm" vượt ranh giới aggregate, nên chỉ database (unique constraint) giữ được chắc chắn.
+</details>
+
+### CAT-09 · Tên màu không trùng trong sản phẩm ✅
+- **Bài:** G0.03 §3.2; G3.09 §4
+- **Học được:** so sánh không phân biệt hoa thường một cách nhất quán; nhận ra "đổi thành chính nó" là trường hợp biên.
+- **Bẫy:** khi đổi tên, so với mọi phối màu kể cả chính nó, nên đổi "Đen" thành "Đen" lại bị báo trùng.
+- **Kiểm chứng:** `ProductTest#colourNameIsUniqueWithinAProductIgnoringCase`, `ProductTest#renamingAColourwayToItsOwnNameIsAllowedButNotToAnothers`
+
+<details><summary>Không phân biệt hoa thường: làm ở Java hay ở database?</summary>
+
+Hiện tại domain kiểm không phân biệt hoa thường, còn database chỉ có `UNIQUE (product_id, color_name)`, phân biệt hoa thường. Database chỉ chặn được hai tên giống hệt nhau, còn "Đen" và "đen" chỉ domain chặn. Lỗ này nhỏ, vì mọi lần sửa đều qua aggregate và optimistic lock. Muốn database chặn luôn thì thay bằng unique index biểu thức trên `(product_id, lower(color_name))` (G4.05 §7.3).
+</details>
+
+### CAT-10 · Giá phải hợp lệ (BR-02) ✅
+- **Bài:** G0.03 §3.5, §6.2; G0.17 §6.2; G5.01 §5.4
+- **Học được:** gom bốn luật giá vào một value object (`VariantPrice`) tự kiểm tra, và nhân đôi luật bằng `CHECK` ở database.
+- **Bẫy:** kiểm từng trường riêng lẻ. Luật "giá sale < giá gốc" nói về hai trường cùng lúc.
+- **Kiểm chứng:** `VariantPriceTest`, `AddVariantServiceTest#BR02_aSalePriceAboveTheListPriceIsRefusedBeforeLoading`, `ProductPersistenceAdapterIT#BR02_databaseRejectsASalePriceAboveTheListPrice`
+
+<details><summary>Kiểm ở domain rồi, sao còn <code>CHECK</code> ở database?</summary>
+
+Database sống lâu hơn code và có thể bị ghi từ chỗ khác (script sửa dữ liệu, migration sau này). `CHECK` là lưới cuối cùng (G0.17 §6.2).
+</details>
+<details><summary>Vì sao lỗi giá bị chặn "trước khi tải sản phẩm"?</summary>
+
+Tạo `VariantPrice` từ request đã kiểm xong luật, không cần sản phẩm. Lỗi lộ sớm và rẻ, không tốn lượt đọc database.
+</details>
+
+### CAT-11 · Đổi giá là thay toàn bộ ✅
+- **Bài:** G4.01 §4 (PUT và PATCH); G0.03 §3.3
+- **Học được:** thay nguyên một value object thay vì sửa từng trường; trường bỏ trống nghĩa là "không có".
+- **Bẫy:** coi trường bỏ trống là "giữ nguyên", khiến không cách nào gỡ giá sale.
+- **Kiểm chứng:** `ProductTest#BR02_changePriceReplacesTheWholePrice`
+
+<details><summary>Vì sao thay toàn bộ an toàn hơn sửa từng phần?</summary>
+
+Bốn trường giá ràng buộc lẫn nhau. Sửa từng phần dễ đi qua một trạng thái trung gian sai luật. Thay nguyên khối thì kiểm một lần trên giá trị cuối cùng.
+</details>
+
+### CAT-12 · Giá hiện hành tính lúc trả lời ✅
+- **Bài:** G0.03 §3.3; G5.01 §11
+- **Học được:** đặt phép tính vào value object (`VariantPrice` biết giá nào đang áp dụng ở thời điểm `t`) và truyền thời điểm vào.
+- **Bẫy:** lưu sẵn cột "giá hiện tại". Khung giờ sale bắt đầu thì cột đó sai cho tới khi có job cập nhật.
+- **Kiểm chứng:** `VariantPriceTest`
+
+<details><summary>Vì sao tính lúc trả lời mà không lưu sẵn?</summary>
+
+Giá hiện hành phụ thuộc thời gian, không phụ thuộc lần ghi nào. Lưu sẵn tạo ra hai sự thật có thể lệch nhau (G0.17 §5).
+</details>
+<details><summary>Biên của khung giờ sale: thời điểm bắt đầu có tính là đang sale không?</summary>
+
+Có. Repo dùng khoảng nửa mở `[start, end)`: đúng thời điểm bắt đầu là đang sale, đúng thời điểm kết thúc là hết sale. Khoảng nửa mở cho phép hai đợt sale nối nhau mà không chồng lên nhau ở đúng một giây.
+</details>
+
+### CAT-13 · Thêm size, sinh mã SKU ✅
+- **Bài:** G0.03 §3.3; G0.01 §10.2
+- **Học được:** để value object tự sinh mã con (`VariantCode.skuCode(size)`), và sắp xếp bằng `Comparator` theo `sizeOrder`.
+- **Kiểm chứng:** `ProductTest#addSkuBuildsTheCodeAndSortsBySizeOrder`, `AddSkuServiceTest#addsTheSizeWithACodeBuiltFromTheColourway`
+
+<details><summary>Vì sao sắp theo <code>sizeOrder</code> mà không theo tên size?</summary>
+
+Sắp theo chữ cho ra `L, M, S, XL`. Thứ tự đúng là thứ tự nghiệp vụ, phải lưu riêng.
+</details>
+
+### CAT-14 · Size không trùng trong phối màu ✅
+- **Bài:** G3.09 §4; G4.07 §6
+- **Học được:** giữ luật duy nhất cục bộ ở domain và bằng constraint `UNIQUE (variant_id, size_label)`.
+- **Kiểm chứng:** `ProductTest#sizeIsUniqueWithinAColourway`
+
+<details><summary>Luật này nằm trong aggregate, vậy constraint có thừa không?</summary>
+
+Không thừa. Hai admin cùng thêm size M vào cùng phối màu đều qua kiểm tra trong bộ nhớ; lớp optimistic lock chặn được, còn constraint là lưới cuối nếu có đường ghi khác.
+</details>
+
+### CAT-15 · Đã đăng bán thì không xóa size ✅
+- **Bài:** G0.17 §3.5; G3.09 §4
+- **Học được:** nhận ra dữ liệu đã được module khác tham chiếu (tồn kho, đơn hàng) thì không được xóa.
+- **Bẫy:** xóa SKU rồi `ON DELETE CASCADE` sang tồn kho, làm mất lịch sử.
+- **Kiểm chứng:** `ProductTest#draftCanRemoveASize`, `ProductTest#publishedProductKeepsItsSizesBecauseStockAndOrdersPointAtThem`
+
+<details><summary>Không xóa được thì ngừng bán một size thế nào?</summary>
+
+Ngừng nhập hàng; khi tồn về 0 size tự hiện `OUT_OF_STOCK`. Nếu cần ẩn hẳn thì thêm trạng thái cho size, không xóa dòng.
+</details>
+
+### CAT-16 · Không tìm thấy thì 404 ✅
+- **Bài:** G4.01 §5.3; G0.01 §9
+- **Học được:** coi mã sai định dạng trên URL là "không tồn tại" (404) chứ không phải "request sai" (400).
+- **Kiểm chứng:** `ProductAdminControllerTest#unknownProductIs404`, `ProductAdminControllerTest#unknownColourwayIs404`, `AddSkuServiceTest#aColourwayCodeThatCannotExistIsNotFound`, `ProductTest#draftCanRemoveASize`
+
+<details><summary>Mã sai định dạng trên URL: vì sao 404 mà không phải 400?</summary>
+
+Với người gọi, URL đó trỏ vào tài nguyên không có. Trả 400 lộ chi tiết định dạng mã nội bộ mà không giúp gì cho client.
+</details>
+
+### CAT-17 · Đổi phần nào cũng tăng phiên bản ✅
+- **Bài:** G4.07 §12.1; G3.09 §6.2
+- **Học được:** coi cả aggregate là một đơn vị khóa. `@Version` của Hibernate chỉ tăng khi chính dòng của entity đổi, nên root phải "chạm" (`touch`, cập nhật `updatedAt`) mỗi khi một phần con đổi.
+- **Bẫy:** đặt `@Version` mà quên rằng đổi giá chỉ sửa bảng `product_variants`. Hai admin sửa giá cùng lúc sẽ không bị chặn.
+- **Kiểm chứng:** `ProductPersistenceAdapterIT#changingOnlyAPriceStillBumpsTheProductVersion`
+
+<details><summary>Vì sao khóa cả sản phẩm mà không khóa từng phối màu?</summary>
+
+Có luật trải trên nhiều phối màu (tên màu không trùng, điều kiện đăng bán). Muốn giữ chúng khi sửa đồng thời thì phải khóa ở root. Đổi lại, hai admin sửa hai phối màu khác nhau vẫn đụng nhau (G3.09 §6.3).
+</details>
+
+### CAT-18 · Xem sản phẩm ở mọi trạng thái ✅
+- **Bài:** G3.07 §4.2, §8.3; G9.05 §5.1
+- **Học được:** tách use case đọc (`ProductQueryUseCase`) khỏi use case ghi, và trả DTO thay vì aggregate.
+- **Kiểm chứng:** `ProductQueryServiceTest`
+
+<details><summary>Vì sao không trả thẳng aggregate <code>Product</code> ra JSON?</summary>
+
+Mọi field đổi tên trong domain sẽ phá client, và aggregate có thể lộ thứ không nên lộ (G3.07 §8.3, G4.01 §7.1).
+</details>
+
+### CAT-19 · Đăng bán sản phẩm ⬜ 2b
+- **Bài:** G3.05 §3; G0.03 §6.1, §6.5
+- **Học được:** cài vòng đời bằng enum cùng một hàm chuyển trạng thái, và biết khi nào cần State pattern đầy đủ.
+- **Bẫy:** dùng cờ `boolean published`, `archived`, sinh ra trạng thái ma "vừa published vừa archived".
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Enum + hàm chuyển, hay State pattern với mỗi trạng thái một class?</summary>
+
+Ba trạng thái, ít hành vi khác nhau: enum là đủ và dễ đọc. State pattern đáng giá khi mỗi trạng thái có nhiều hành vi riêng (G3.05 §3.5–3.6).
+</details>
+<details><summary>Đăng bán lại sản phẩm <code>ARCHIVED</code> có giữ "thời điểm đăng bán lần đầu" không?</summary>
+
+Có, nếu không thì sản phẩm cũ nhảy lên đầu "mới nhất" (BRW-07). Đây là lý do cần lưu riêng thời điểm đăng bán lần đầu.
+</details>
+
+### CAT-20 · Điều kiện đăng bán ⬜ 2b
+- **Bài:** G5.01 §9.2; G3.09 §4.1
+- **Học được:** kiểm một luật trải trên cả cây aggregate và báo đủ mọi chỗ còn thiếu trong một lần.
+- **Bẫy:** ném lỗi ở chỗ thiếu đầu tiên. Admin sửa xong một phối màu lại bị báo phối màu khác.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Vì sao gom hết chỗ thiếu thay vì báo cái đầu tiên?</summary>
+
+Mỗi lần thử đăng bán là một vòng mất thời gian của admin. Danh sách đủ cho phép sửa một lần.
+</details>
+
+### CAT-21 · Ngừng bán sản phẩm ⬜ 2b
+- **Bài:** G3.05 §3; G3.09 §9
+- **Học được:** ghi nhận sự kiện "đã ngừng bán" để danh sách (BRW-11) và giỏ hàng sau này phản ứng.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Vì sao ngừng bán mà không xóa sản phẩm?</summary>
+
+Đơn hàng cũ còn trỏ tới nó, và có thể bán lại. Xóa mềm bằng trạng thái giữ được lịch sử.
+</details>
+
+### CAT-22 · Chuyển trạng thái sai thì 422 ⬜ 2b
+- **Bài:** G3.05 §3.3; G5.01 §5.2, §7
+- **Học được:** biến bảng chuyển trạng thái thành test tham số hóa, mỗi ô một test.
+- **Bẫy:** chỉ test đường đi đúng. Lỗi trạng thái hay nằm ở các ô bị cấm.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Đăng bán sản phẩm đã <code>ACTIVE</code>: vì sao báo lỗi mà không lặng lẽ bỏ qua (idempotent)?</summary>
+
+Cả hai đều an toàn. Báo lỗi giúp admin biết thao tác không có tác dụng gì. Nếu client hay gửi lại vì mạng chập chờn thì idempotent sẽ hợp hơn (G4.12 §3.2). SRS đã chọn báo lỗi; hãy nêu lý do trong PR.
+</details>
+
+### CAT-24 · Danh sách sản phẩm cho quản trị ⬜ 2b
+- **Bài:** G4.01 §8; G4.05 §7.3–7.4; G4.04 §10.2
+- **Học được:** viết truy vấn lọc, tìm và phân trang; chọn index cho tìm theo tên.
+- **Bẫy:** `LIKE '%áo%'` không dùng được B-tree; tải cả cây phối màu cho mỗi dòng gây N+1.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Tìm theo tên cần index gì?</summary>
+
+`LIKE` có `%` ở đầu cần trigram (GIN với `pg_trgm`) hoặc full-text search. Ở quy mô vài trăm sản phẩm, quét tuần tự vẫn đủ nhanh: đo bằng `EXPLAIN ANALYZE` trước khi thêm index.
+</details>
+
+### CAT-25 · GTIN duy nhất ✅
+- **Bài:** G4.04 §9.3 (NULL và UNIQUE); G4.07 §6
+- **Học được:** biết `UNIQUE` của PostgreSQL bỏ qua `NULL`, nên GTIN tùy chọn vẫn dùng được constraint.
+- **Kiểm chứng:** `AddSkuServiceTest#aBarcodeAlreadyOnAnotherSizeIsRefused`, `ProductTest#gtinIsUniqueAcrossTheProductsSizes`
+
+<details><summary>Hai SKU cùng không có GTIN, constraint có báo trùng không?</summary>
+
+Không: `NULL` không bằng `NULL`, nên `UNIQUE` cho phép nhiều dòng `NULL` (G4.04 §9.3). Muốn cấm thì cần `NULLS NOT DISTINCT`.
+</details>
+
+### CAT-26 · STAFF không được sửa sản phẩm ⬜ 2b
+- **Bài:** G8.01 §4; G8.03 §4, §11
+- **Học được:** viết ma trận vai trò × thao tác rồi biến nó thành test tham số hóa. Đây là lỗi thật mà slice 2a để lọt.
+- **Bẫy:** gộp "nhân viên" và "quản trị" thành một quyền "admin API".
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Lỗi này thuộc A01 hay A07?</summary>
+
+A01 Broken Access Control: hệ thống biết đúng người là STAFF (xác thực đúng) nhưng cho làm việc không được phép. A07 là lỗi ở khâu xác định danh tính.
+</details>
+<details><summary>Vì sao slice 2a lọt lỗi này dù có test phân quyền?</summary>
+
+Test chỉ kiểm "khách thì bị chặn", không có ma trận đầy đủ cho mọi vai trò. Ma trận phân quyền chính là đặc tả (G8.03 §11.1): thiếu ô nào là thiếu test đó.
+</details>
+
+### CAT-27 · STAFF được xem sản phẩm ⬜ 2b
+- **Bài:** G8.03 §4.2; G8.01 §2.2 (quyền tối thiểu)
+- **Học được:** cấp quyền đọc và quyền ghi riêng cho từng vai trò.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Quyền tối thiểu nghĩa là gì ở đây?</summary>
+
+STAFF cần tra mã SKU để nhập kho, nên được đọc. STAFF không cần sửa giá, nên không được ghi.
+</details>
+
+---
+
+## 3. Ảnh sản phẩm (IMG)
+
+### IMG-01 · Tải ảnh lên ⬜ 2b
+- **Bài:** G6.04 §5.1–5.2; G3.07 §4 (port cho lưu trữ); G3.10
+- **Học được:** đặt lưu trữ file sau một driven port, để đổi ổ đĩa local sang object storage không đụng tới application.
+- **Bẫy:** lưu ảnh dạng `bytea` trong PostgreSQL. Database phình to, backup chậm, và không đưa được lên CDN.
+- **Kiểm chứng:** viết ở slice 2b; quyết định ghi vào ADR lưu ảnh (Q-S2).
+
+<details><summary>Lưu file trước hay lưu dòng database trước?</summary>
+
+Đây là bài toán ghi hai nơi (G9.05 §2). Lưu file trước rồi mới lưu dòng: nếu bước sau hỏng thì chỉ còn một file mồ côi, dọn được bằng job. Làm ngược lại thì có dòng trỏ tới file không tồn tại.
+</details>
+
+### IMG-02 · File quá 5 MB thì 413 ⬜ 2b
+- **Bài:** G8.05 §2.4; G4.01 §5
+- **Học được:** chặn kích thước ở biên (cấu hình multipart), trước khi đọc hết file vào bộ nhớ.
+- **Bẫy:** đọc cả file vào `byte[]` rồi mới kiểm. Kẻ tấn công gửi file 2 GB là hết RAM.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Vì sao kiểm kích thước ở cấu hình server mà không ở code?</summary>
+
+Khi request tới code thì file đã được đọc. Giới hạn ở tầng nhận request mới chặn được trước khi tốn tài nguyên.
+</details>
+
+### IMG-03 · Chỉ nhận JPEG, PNG, WebP ⬜ 2b
+- **Bài:** G8.05 §2.2; G8.01 §6.5
+- **Học được:** nhận diện loại file bằng magic bytes theo allowlist.
+- **Bẫy:** tin phần mở rộng `.jpg` hoặc header `Content-Type`. Cả hai do client tự đặt.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Vì sao allowlist mà không blocklist?</summary>
+
+Blocklist phải liệt kê mọi loại nguy hiểm và luôn thiếu một loại mới. Allowlist chỉ cần liệt kê thứ mình cần.
+</details>
+<details><summary>Kẻ tấn công làm được gì nếu server tin <code>Content-Type</code>?</summary>
+
+Tải lên một file HTML/SVG có script với nhãn `image/png`. Nếu file được phục vụ lại cùng domain, đó là stored XSS.
+</details>
+
+### IMG-04 · Tối đa 8 ảnh ⬜ 2b
+- **Bài:** G8.05 §2.4; G3.09 §4
+- **Học được:** đặt giới hạn số lượng trong aggregate, vừa là luật nghiệp vụ vừa là giới hạn tài nguyên.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Hai request tải ảnh thứ 8 cùng lúc thì sao?</summary>
+
+Cả hai cùng thấy 7 ảnh. Optimistic lock trên phiên bản sản phẩm (IMG-10) chặn request thứ hai bằng 412.
+</details>
+
+### IMG-05 · Alt text ⬜ 2b
+- **Bài:** G3.09 §10.2
+- **Học được:** đặt giá trị mặc định có nghĩa trong domain thay vì để trống.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Vì sao bắt buộc có alt?</summary>
+
+Trình đọc màn hình dùng alt để đọc cho người khiếm thị (NFR-08). Alt cũng giúp tìm kiếm ảnh. Alt mặc định "tên – màu" tốt hơn alt rỗng.
+</details>
+
+### IMG-06 · Đổi thứ tự ảnh ⬜ 2b
+- **Bài:** G4.01 §3, §4; G5.01 §5.4
+- **Học được:** thiết kế thao tác "đặt lại cả thứ tự" idempotent, kiểm danh sách đầu vào là một hoán vị đúng.
+- **Bẫy:** API "chuyển ảnh X lên một bậc". Gửi lại là chuyển thêm một bậc nữa.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Vì sao gửi cả danh sách ID mà không gửi "ảnh X sang vị trí 3"?</summary>
+
+Danh sách đầy đủ là idempotent: gửi hai lần ra cùng kết quả. Lệnh dịch chuyển phụ thuộc trạng thái trước, gửi lại là sai.
+</details>
+<details><summary>Kiểm "đúng là một hoán vị" thế nào cho gọn?</summary>
+
+Cùng số phần tử, không trùng, và tập ID bằng tập ID hiện có. Ba trường hợp biên cần test: thiếu, thừa, trùng.
+</details>
+
+### IMG-07 · Ảnh chính và ảnh rê chuột ⬜ 2b
+- **Bài:** G0.17 §5 (mỗi sự thật một chỗ)
+- **Học được:** suy vai trò của ảnh từ vị trí thay vì lưu thêm cờ.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Vì sao không lưu cờ <code>is_primary</code>?</summary>
+
+Cờ và thứ tự có thể lệch nhau (hai ảnh cùng là chính, hoặc không ảnh nào). Suy từ vị trí thì không thể lệch.
+</details>
+
+### IMG-08 · Không xóa ảnh xuống dưới 3 khi đang bán ⬜ 2b
+- **Bài:** G3.09 §4.1; G0.03 §6
+- **Học được:** giữ bất biến của trạng thái `ACTIVE` sau mọi thao tác, không chỉ lúc đăng bán.
+- **Bẫy:** chỉ kiểm điều kiện lúc đăng bán, rồi cho xóa ảnh tùy ý sau đó.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Vì sao luật này cùng gốc với CAT-20?</summary>
+
+CAT-20 kiểm lúc bước vào `ACTIVE`; IMG-08 giữ điều đó trong suốt thời gian ở `ACTIVE`. Một bất biến phải đúng ở mọi thời điểm, không chỉ ở cửa vào.
+</details>
+
+### IMG-09 · Trả URL ảnh gốc ⬜ 2b
+- **Bài:** G6.04 §5.3; G9.01 §7
+- **Học được:** tách "lưu ảnh" khỏi "phục vụ ảnh": backend trả URL, CDN hoặc storefront lo đổi định dạng và kích thước.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Vì sao không để backend tạo sẵn ảnh nhiều kích thước?</summary>
+
+Mỗi thiết kế giao diện mới cần một kích thước mới. Đổi kích thước lúc phục vụ (có cache) linh hoạt hơn và không phải xử lý lại toàn bộ ảnh cũ.
+</details>
+
+### IMG-10 · Ảnh cũng theo phiên bản sản phẩm ⬜ 2b
+- **Bài:** G4.07 §5.6; G3.09 §6.2
+- **Học được:** áp lại cơ chế ETag/If-Match cho tài nguyên con.
+- **Kiểm chứng:** viết ở slice 2b.
+
+<details><summary>Ảnh là file, sao phải tăng phiên bản sản phẩm?</summary>
+
+Danh sách ảnh là một phần của aggregate (luật 3–8 ảnh, thứ tự). Đổi nó mà không tăng phiên bản thì hai admin sửa đồng thời sẽ ghi đè nhau.
+</details>
+
+---
+
+## 4. Tồn kho (INV)
+
+### INV-01 · Nhập hàng ⬜ 3
+- **Bài:** G4.07 §4; G4.06 §5.5
+- **Học được:** cộng tồn bằng một câu `UPDATE ... SET on_hand = on_hand + ?`, không đọc rồi ghi.
+- **Bẫy:** đọc tồn vào Java, cộng, rồi ghi lại. Hai lần nhập cùng lúc làm mất một lần.
+- **Kiểm chứng:** viết ở slice 3.
+
+<details><summary>Vì sao <code>on_hand = on_hand + 5</code> trong SQL an toàn mà <code>setOnHand(get + 5)</code> thì không?</summary>
+
+Câu SQL đọc và ghi trong một bước, dưới khóa dòng; lần ghi thứ hai chờ lần đầu commit rồi cộng trên giá trị mới (G4.07 §4.3). Bản Java đọc ở hai thời điểm khác nhau (G0.15 §4).
+</details>
+
+### INV-02 · Điều chỉnh tồn ⬜ 3
+- **Bài:** G0.15 §4; G4.07 §4
+- **Học được:** dùng chung một cơ chế cập nhật có điều kiện cho số dương và số âm.
+- **Kiểm chứng:** viết ở slice 3.
+
+<details><summary>Vì sao gửi "số thay đổi" (+3, −2) mà không gửi "tồn mới" (= 15)?</summary>
+
+"Tồn mới" ghi đè: hai người cùng điều chỉnh thì một người mất. "Số thay đổi" cộng dồn được và để lại nhật ký có nghĩa.
+</details>
+
+### INV-03 · Lý do điều chỉnh ⬜ 3
+- **Bài:** G0.01 §5; G0.03 §6.2
+- **Học được:** mô hình lý do bằng enum, và luật "ghi chú bắt buộc khi `OTHER`" trong một value object.
+- **Kiểm chứng:** viết ở slice 3.
+
+<details><summary>Vì sao enum mà không cho gõ tự do?</summary>
+
+Báo cáo cần đếm theo lý do (bao nhiêu hàng hư hỏng tháng này). Chữ tự do thì "hỏng", "hư", "damaged" thành ba nhóm.
+</details>
+
+### INV-04 · Không giảm dưới số đang giữ ⬜ 3
+- **Bài:** G4.07 §4.4; G4.06 §7.1
+- **Học được:** viết điều kiện vào `WHERE` (`on_hand + ? >= reserved`) và kiểm số dòng bị ảnh hưởng để biết thành công hay bị từ chối.
+- **Bẫy:** không kiểm số dòng. `UPDATE` không khớp dòng nào vẫn chạy "thành công".
+- **Kiểm chứng:** viết ở slice 3.
+
+<details><summary>Số dòng bằng 0 có thể vì hai lý do. Phân biệt thế nào?</summary>
+
+SKU không tồn tại, hoặc điều kiện tồn bị vi phạm. Đọc lại dòng đó (hoặc kiểm SKU trước) để trả 404 hay 422 cho đúng.
+</details>
+
+### INV-05 · Nhật ký tồn kho chỉ ghi thêm ⬜ 3
+- **Bài:** G4.06 §2, §3; G7.01 §5
+- **Học được:** ghi nhật ký trong cùng transaction với thay đổi tồn, để không bao giờ có một bên mà thiếu bên kia.
+- **Bẫy:** ghi nhật ký sau commit. Crash ở giữa là tồn đổi mà không có dấu vết.
+- **Kiểm chứng:** viết ở slice 3.
+
+<details><summary>Có nhật ký rồi, sao còn lưu cột <code>on_hand</code>?</summary>
+
+Cộng toàn bộ nhật ký mỗi lần đọc thì chậm dần. Cột `on_hand` là bản tổng hợp; nhật ký là bằng chứng và dùng để đối soát. Đây là phi chuẩn hóa có chủ đích (G0.17 §5.8).
+</details>
+<details><summary>Chặn sửa, xóa nhật ký ở đâu?</summary>
+
+Ở code (không có use case sửa) và ở database (quyền chỉ `INSERT` cho user của app, hoặc trigger chặn). Chỉ chặn ở code thì script tay vẫn sửa được.
+</details>
+
+### INV-06 · Điều chỉnh đồng thời không mất ⬜ 3
+- **Bài:** G0.15 §2, §4; G5.03 §7; G4.06 §5.5
+- **Học được:** viết test nhiều luồng với `CountDownLatch` trên PostgreSQL thật, và kiểm tổng cuối cùng.
+- **Bẫy:** test bằng H2 hoặc mock. Khóa dòng là hành vi của database thật.
+- **Kiểm chứng:** viết ở slice 3.
+
+<details><summary>Sản phẩm dùng optimistic lock, sao tồn kho lại không?</summary>
+
+Tồn kho bị ghi rất thường xuyên và cùng lúc (nhập kho, đặt hàng). Optimistic lock sẽ làm phần lớn request bị 412 rồi phải thử lại. Cập nhật có điều kiện cho mọi request cùng thành công mà không mất gì.
+</details>
+<details><summary>Test 50 luồng chạy xanh có đủ không?</summary>
+
+Chưa phải chứng minh (G5.03 §7.3). Nhưng nếu bỏ điều kiện nguyên tử đi mà test vẫn xanh thì test vô dụng: hãy thử phá code để chắc test bắt được lỗi.
+</details>
+
+### INV-07 · Idempotency key ⬜ 3
+- **Bài:** G4.12 §1–3, §6; G4.01 §4.2–4.3
+- **Học được:** cài bảng `idempotency_keys`: lưu key, hash nội dung, kết quả; gửi lại thì trả kết quả cũ.
+- **Bẫy:** chỉ lưu key mà không lưu hash nội dung, nên client dùng lại key cho request khác vẫn được "trả lại kết quả cũ" sai.
+- **Kiểm chứng:** viết ở slice 3.
+
+<details><summary>Vì sao nhập kho cần idempotency key mà sửa sản phẩm thì không?</summary>
+
+Sửa sản phẩm đã có `If-Match`: gửi lại lần hai bị 412 vì phiên bản đã đổi. Nhập kho là phép cộng; gửi lại vì mạng đứt là cộng hai lần.
+</details>
+<details><summary>Hai request cùng key tới cùng lúc thì sao?</summary>
+
+Cả hai chưa thấy key. Unique constraint trên key chặn request thứ hai; request đó chờ hoặc nhận 409 (G4.12 §6.4).
+</details>
+
+### INV-08 · SKU phải có trong catalog ⬜ 3
+- **Bài:** G3.08 §3.2, §3.4; G3.09 §11.4
+- **Học được:** để module `inventory` hỏi `catalog` qua API công khai của module, không đọc bảng của nó.
+- **Bẫy:** `JOIN` thẳng sang bảng `skus` của catalog. Chạy được hôm nay, nhưng hai module đã dính chặt vào nhau.
+- **Kiểm chứng:** viết ở slice 3; `ModularityTest`.
+
+<details><summary>Vì sao không dùng khóa ngoại từ <code>stock</code> sang <code>skus</code>?</summary>
+
+Khóa ngoại là cách đơn giản nhất, nhưng buộc hai module chung một database mãi mãi. SRS để câu hỏi này cho Q-S3; hãy cân nhắc và ghi lý do vào ADR.
+</details>
+
+### INV-09 · Xem tồn và nhật ký ⬜ 3
+- **Bài:** G4.01 §8; G4.05 §5.4
+- **Học được:** phân trang nhật ký "mới nhất trước" bằng index `(sku_id, created_at DESC)`.
+- **Kiểm chứng:** viết ở slice 3.
+
+<details><summary>Vì sao "có thể bán" là số tính ra mà không phải cột riêng?</summary>
+
+`available = on_hand − reserved`. Lưu riêng thì có ba con số phải luôn khớp nhau, và sớm muộn sẽ lệch.
+</details>
+
+### INV-10 · Danh sách sắp hết hàng ⬜ 3
+- **Bài:** G4.05 §7.3; G4.04 §6
+- **Học được:** lọc và sắp theo một giá trị tính ra; biết khi nào cần index biểu thức.
+- **Kiểm chứng:** viết ở slice 3.
+
+<details><summary><code>WHERE on_hand - reserved <= 5</code> có dùng được index trên <code>on_hand</code> không?</summary>
+
+Không, vì điều kiện nằm trên biểu thức chứ không trên cột. Cần index biểu thức trên `(on_hand - reserved)` (G4.05 §7.3), hoặc chấp nhận quét nếu bảng nhỏ.
+</details>
+
+### INV-11 · Ba mức tình trạng cho khách ⬜ 4
+- **Bài:** G8.05 §7; G5.01 §5.4, §7
+- **Học được:** trả mức (`IN_STOCK`, `LOW_STOCK`, `OUT_OF_STOCK`) thay cho số thật, và test các giá trị biên bằng `@CsvSource`.
+- **Bẫy:** test 0 và 100 mà bỏ 3 và 4, đúng chỗ ranh giới hay sai lệch một đơn vị.
+- **Kiểm chứng:** viết ở slice 4.
+
+<details><summary>Số tồn thật không phải dữ liệu cá nhân, sao phải giấu?</summary>
+
+Đối thủ theo dõi số tồn theo thời gian là tính được doanh số từng mẫu. Đây là "lộ nhiều hơn cần thiết" (G8.05 §7, OWASP API3).
+</details>
+<details><summary>Những giá trị nào cần test?</summary>
+
+0, 1, 3, 4: hai phía của mỗi ranh giới. Đổi ngưỡng từ 3 sang 5 thì chỉ các test biên đổi.
+</details>
+
+### INV-12 · Tình trạng size luôn mới ⬜ 4
+- **Bài:** G9.03 §5, §7.6; G4.10 §5
+- **Học được:** quyết định chỗ nào phải đọc dữ liệu tức thời (khách sắp bấm mua), chỗ nào chấp nhận trễ (danh sách).
+- **Bẫy:** cache tình trạng size cùng với chi tiết sản phẩm. Khách thấy "còn hàng", bấm mua thì báo hết.
+- **Kiểm chứng:** viết ở slice 4.
+
+<details><summary>Vì sao danh sách được trễ 10 giây (BRW-11) mà trang chi tiết thì không?</summary>
+
+Trang chi tiết là bước ngay trước khi thêm vào giỏ; sai ở đây làm khách bực. Danh sách chỉ để duyệt, trễ vài giây không gây hại.
+</details>
+
+---
+
+## 5. Danh mục và menu (NAV)
+
+### NAV-01 · Cây danh mục 2 cấp ⬜ 5
+- **Bài:** G4.04 §8.3; G0.17 §4
+- **Học được:** đọc cây từ bảng tự tham chiếu và dựng nó trong bộ nhớ.
+- **Kiểm chứng:** viết ở slice 5.
+
+<details><summary>Cây chỉ 2 cấp, có cần CTE đệ quy không?</summary>
+
+Không. Tải cả bảng (vài chục dòng) rồi nhóm theo cha trong Java là đủ. CTE đệ quy dành cho cây sâu không biết trước (G4.04 §8.3).
+</details>
+
+### NAV-02 · Ẩn loại rỗng ⬜ 5
+- **Bài:** G4.04 §5.3 (`EXISTS`); G4.10 §4.1
+- **Học được:** dùng `EXISTS` để hỏi "có ít nhất một" mà không đếm hết; xử lý `UNISEX` thuộc hai giới tính.
+- **Bẫy:** `JOIN` rồi `COUNT` để kiểm "có hay không", làm nhân dòng và đếm thừa.
+- **Kiểm chứng:** viết ở slice 5.
+
+<details><summary>Menu đọc rất nhiều mà ít đổi. Có nên cache?</summary>
+
+Có thể cache với TTL ngắn, hoặc xóa cache khi có sản phẩm đăng bán hay ngừng bán. Đây là chỗ cache-aside đáng giá hơn chi tiết sản phẩm.
+</details>
+
+### NAV-03 · Hiểu đường dẫn danh mục ⬜ 7
+- **Bài:** G4.01 §3.1
+- **Học được:** ánh xạ đường dẫn thân thiện tiếng Việt (`nu`, `tre-em`) sang mã nội bộ (`WOMEN`, `KIDS`).
+- **Kiểm chứng:** viết ở slice 7.
+
+<details><summary>Vì sao URL dùng <code>nu</code> mà API dùng <code>WOMEN</code>?</summary>
+
+URL là cho người và cho tìm kiếm; mã nội bộ là hợp đồng giữa các hệ thống. Tách hai thứ thì đổi URL không phá API.
+</details>
+
+### NAV-04 · Danh mục không có thì 404 ⬜ 5
+- **Bài:** G4.01 §5.3
+- **Học được:** trả 404 thật để trang không bị tìm kiếm lập chỉ mục như trang rỗng.
+- **Kiểm chứng:** viết ở slice 5.
+
+<details><summary>Vì sao không trả 200 với danh sách rỗng?</summary>
+
+Danh sách rỗng nghĩa là "danh mục có thật, tạm hết hàng". Đường dẫn sai mà trả 200 rỗng thì không phân biệt được hai trường hợp.
+</details>
+
+---
+
+## 6. Danh sách, lọc, sắp xếp (BRW)
+
+### BRW-01 · Mỗi phối màu là một thẻ ⬜ 6
+- **Bài:** G9.05 §5.1–5.2; G0.17 §5.8
+- **Học được:** thiết kế read model theo đúng hình dạng màn hình cần (một dòng một thẻ), khác với mô hình ghi.
+- **Kiểm chứng:** viết ở slice 6.
+
+<details><summary>Vì sao không truy vấn thẳng từ bảng sản phẩm, phối màu, SKU, tồn kho?</summary>
+
+Mỗi trang danh sách sẽ phải `JOIN` bốn, năm bảng, tính giá hiện hành và tình trạng size cho từng thẻ. Read model tính sẵn những thứ đó một lần khi dữ liệu đổi.
+</details>
+
+### BRW-02 · Nội dung một thẻ ⬜ 6
+- **Bài:** G4.01 §7; G4.04 §10.2
+- **Học được:** đưa đủ dữ liệu cho một thẻ trong một lần đọc, không N+1.
+- **Kiểm chứng:** viết ở slice 6.
+
+<details><summary>Giá hiện hành phụ thuộc thời gian. Read model lưu giá thì có sai khi khung sale bắt đầu không?</summary>
+
+Có, nếu chỉ lưu một giá. Lưu đủ giá gốc, giá sale và khung giờ, rồi tính lúc đọc (như CAT-12), hoặc phát sự kiện khi khung giờ bắt đầu.
+</details>
+
+### BRW-03 · Các bộ lọc ⬜ 6
+- **Bài:** G4.04 §3; G4.05 §5, §7.4; G8.01 §6
+- **Học được:** dựng câu truy vấn động mà vẫn tham số hóa toàn bộ.
+- **Bẫy:** nối chuỗi tham số vào SQL. Đây là SQL injection (A03).
+- **Kiểm chứng:** viết ở slice 6.
+
+<details><summary>Lọc nhiều size cùng lúc nên lưu size thế nào?</summary>
+
+Một mảng `text[]` có index GIN và toán tử `&&` (giao nhau), hoặc một bảng con. Đo bằng `EXPLAIN ANALYZE` để chọn (G4.05 §7.4).
+</details>
+
+### BRW-04 · Lọc size chỉ lấy size còn hàng ⬜ 6
+- **Bài:** G9.03 §7.6; G4.04 §5.3
+- **Học được:** đưa tình trạng tồn vào read model và chấp nhận nó trễ vài giây.
+- **Kiểm chứng:** viết ở slice 6.
+
+<details><summary>Vì sao lọc size mà trả cả sản phẩm hết size đó là trải nghiệm tệ?</summary>
+
+Khách lọc size M vì chỉ mặc vừa M. Thấy sản phẩm, bấm vào rồi mới biết M hết là mất thời gian và mất lòng tin vào bộ lọc.
+</details>
+
+### BRW-05 · OR trong nhóm, AND giữa các nhóm ⬜ 6
+- **Bài:** G4.04 §3, §5.2
+- **Học được:** dựng `WHERE (a IN ...) AND (b IN ...)` và biết vì sao đây là quy ước của mọi trang thương mại điện tử.
+- **Kiểm chứng:** viết ở slice 6.
+
+<details><summary>Vì sao trong một nhóm là OR?</summary>
+
+Một thẻ chỉ có một màu. Chọn "Đen" và "Trắng" mà dùng AND thì luôn ra rỗng.
+</details>
+
+### BRW-06 · Lọc theo giá hiện hành ⬜ 6
+- **Bài:** G4.04 §9; G4.05 §5.3
+- **Học được:** lọc trên giá có thể đổi theo thời gian; xử lý hai đầu khoảng là tính.
+- **Kiểm chứng:** viết ở slice 6.
+
+<details><summary>Lọc theo giá hiện hành bằng SQL thế nào?</summary>
+
+Dùng `CASE WHEN now() BETWEEN sale_start AND sale_end THEN sale_price ELSE list_price END`, cẩn thận với `NULL` (G4.04 §9.2). Biểu thức này không dùng được index thường, cân nhắc lưu sẵn và cập nhật theo sự kiện.
+</details>
+
+### BRW-07 · Sắp xếp ổn định ⬜ 6
+- **Bài:** G4.01 §8.2–8.4; G4.05 §5.4
+- **Học được:** thêm khóa phụ (ID) vào `ORDER BY` để thứ tự giữa các trang không nhảy lung tung.
+- **Bẫy:** sắp theo giá mà không có khóa phụ. Hai thẻ cùng giá đổi chỗ giữa hai lần đọc, khách thấy một thẻ hai lần.
+- **Kiểm chứng:** viết ở slice 6.
+
+<details><summary>Vì sao <code>ORDER BY price</code> không đủ?</summary>
+
+SQL không hứa thứ tự giữa các dòng bằng nhau. Mỗi lần chạy có thể khác, nên phân trang offset sẽ trùng hoặc sót.
+</details>
+
+### BRW-08 · Facet ⬜ 6
+- **Bài:** G4.04 §6, §8; G4.05 §9
+- **Học được:** đếm theo từng giá trị lọc bằng `GROUP BY`, mỗi nhóm lọc tính trên kết quả của các nhóm **khác**.
+- **Kiểm chứng:** viết ở slice 6.
+
+<details><summary>Vì sao facet "size" bỏ qua bộ lọc size đang chọn?</summary>
+
+Nếu tính cả bộ lọc size thì chọn M xong mọi size khác hiện 0, khách không thể thêm L vào lựa chọn. Facet trả lời câu "chọn thêm giá trị này thì được bao nhiêu thẻ".
+</details>
+<details><summary>Bảy nhóm lọc là bảy truy vấn. Có chấp nhận được không?</summary>
+
+Gộp được bằng CTE hoặc `GROUPING SETS`. Đo thời gian trước khi tối ưu; BRW-12 là thước đo.
+</details>
+
+### BRW-09 · Mọi tham số nằm trên URL ⬜ 7
+- **Bài:** G4.01 §2.2 (stateless)
+- **Học được:** giữ trạng thái lọc trên URL để chia sẻ, đánh dấu, nhấn Back đều chạy.
+- **Kiểm chứng:** viết ở slice 7 (E2E).
+
+<details><summary>Vì sao không giữ bộ lọc trong state của trang?</summary>
+
+Tải lại trang hoặc gửi link cho bạn là mất. URL là state duy nhất trình duyệt và mọi người đều giữ được.
+</details>
+
+### BRW-10 · Tham số sai thì bỏ qua ⬜ 6
+- **Bài:** G4.01 §9.1; G8.05 §2.2
+- **Học được:** thiết kế API "khoan dung khi nhận" cho tham số đọc công khai, mà vẫn allowlist giá trị.
+- **Kiểm chứng:** viết ở slice 6.
+
+<details><summary>Sao ở đây bỏ qua giá trị sai, còn API quản trị thì báo 400?</summary>
+
+Link danh sách sống rất lâu (bookmark, quảng cáo, tìm kiếm). Một màu bị bỏ khỏi danh sách không được làm hỏng link cũ. API quản trị thì cần báo sai ngay để admin sửa.
+</details>
+
+### BRW-11 · Danh sách cập nhật trong 10 giây ⬜ 6
+- **Bài:** G9.05 §3, §5.3; G3.08 §6.3–6.4; G3.09 §9
+- **Học được:** cập nhật read model bằng domain event qua outbox, chịu được event trùng, và đo độ trễ.
+- **Bẫy:** cập nhật read model trong cùng request ghi bằng cách gọi trực tiếp. Module ghi phải biết về màn hình đọc.
+- **Kiểm chứng:** viết ở slice 6.
+
+<details><summary>Event "giá đổi" tới hai lần thì sao?</summary>
+
+Consumer phải idempotent: ghi đè giá bằng giá trong event (kèm phiên bản) thay vì cộng trừ. Event cũ hơn phiên bản đang có thì bỏ qua.
+</details>
+<details><summary>Vì sao cần outbox mà không phát event sau khi commit?</summary>
+
+Crash giữa commit và phát event là mất event mãi mãi: danh sách không bao giờ thấy thay đổi (G9.05 §2). Outbox ghi event trong cùng transaction.
+</details>
+
+### BRW-12 · p95 ≤ 300 ms ⬜ M8
+- **Bài:** G5.04 §8–13
+- **Học được:** viết kịch bản k6 mô hình mở, đặt threshold theo p95 và tìm nút cổ chai.
+- **Bẫy:** đo trung bình; dùng mô hình đóng gây "coordinated omission" làm kết quả đẹp giả.
+- **Kiểm chứng:** viết ở M8.
+
+<details><summary>Vì sao p95 mà không phải trung bình?</summary>
+
+Trung bình che mất người chờ lâu. p95 nói 95% khách nhận kết quả trong thời gian đó (G5.04 §9).
+</details>
+
+---
+
+## 7. Trang chi tiết sản phẩm (PDP)
+
+### PDP-01 · Chi tiết sản phẩm theo slug ⬜ 5
+- **Bài:** G4.01 §3, §7; G4.04 §10.2
+- **Học được:** tải cả cây sản phẩm cho khách bằng số truy vấn cố định.
+- **Bẫy:** lazy loading mỗi phối màu, mỗi danh sách size: 1 + N + N×M truy vấn.
+- **Kiểm chứng:** viết ở slice 5.
+
+<details><summary>N+1 xuất hiện ở đâu với 5 phối màu, mỗi cái 8 size?</summary>
+
+1 truy vấn sản phẩm, 5 truy vấn phối màu (nếu lazy), rồi 5 truy vấn size, 5 truy vấn ảnh. Gom bằng fetch join hoặc batch fetch (G4.04 §10.2).
+</details>
+<details><summary>Fetch join hai collection cùng lúc thì sao?</summary>
+
+Nhân dòng (G4.04 §4.5): 5 phối màu × 8 size × 6 ảnh = 240 dòng. Tách thành vài truy vấn riêng thường tốt hơn.
+</details>
+
+### PDP-02 · Dữ liệu một phối màu ⬜ 5
+- **Bài:** G4.01 §7.1; G3.07 §8.3
+- **Học được:** dựng DTO đọc riêng cho khách, khác DTO quản trị (không có phiên bản, không có GTIN).
+- **Kiểm chứng:** viết ở slice 5.
+
+<details><summary>Vì sao không dùng chung response với API quản trị?</summary>
+
+API quản trị có trường nội bộ (phiên bản, GTIN, trạng thái). Dùng chung là lộ dữ liệu, và mỗi thay đổi bên quản trị ảnh hưởng khách.
+</details>
+
+### PDP-03 · Mở thẳng một phối màu ⬜ 5
+- **Bài:** G4.01 §3
+- **Học được:** thiết kế URL chia sẻ được cho từng phối màu.
+- **Kiểm chứng:** viết ở slice 5.
+
+<details><summary>Vì sao mỗi phối màu cần URL riêng?</summary>
+
+Khách chia sẻ "áo này màu đỏ", không phải "áo này". Quảng cáo và tìm kiếm cũng trỏ thẳng tới từng màu.
+</details>
+
+### PDP-04 · 404 như nhau cho ba trường hợp ⬜ 5
+- **Bài:** G8.03 §5.3; G8.01 §4
+- **Học được:** dùng 404 để không lộ sự tồn tại của sản phẩm nháp.
+- **Bẫy:** trả 403 cho sản phẩm `DRAFT`. Đối thủ dò slug là biết sắp có sản phẩm gì.
+- **Kiểm chứng:** viết ở slice 5.
+
+<details><summary>Sản phẩm <code>ARCHIVED</code>: vì sao 404 mà không phải 403 hay 410?</summary>
+
+403 xác nhận tài nguyên có tồn tại. 410 hứa nó mất vĩnh viễn, mà sản phẩm có thể bán lại. 404 không lộ gì và không hứa gì.
+</details>
+
+### PDP-05 · Mã phối màu thuộc sản phẩm khác ⬜ 5
+- **Bài:** G8.03 §5.2; G8.01 §4.1
+- **Học được:** kiểm quan hệ cha con của mọi ID trên URL, không chỉ ID cuối.
+- **Bẫy:** tìm phối màu chỉ theo mã, bỏ qua slug. URL sai vẫn ra trang, và các URL trùng nội dung làm hại tìm kiếm.
+- **Kiểm chứng:** viết ở slice 5.
+
+<details><summary>Đây là cùng họ lỗi với IDOR. Giống ở đâu?</summary>
+
+IDOR là tin ID trên URL mà không kiểm nó thuộc về ai. Ở đây là tin mã phối màu mà không kiểm nó thuộc sản phẩm nào. Với dữ liệu riêng tư (đơn hàng), lỗi này là lộ dữ liệu.
+</details>
+
+### PDP-06 · Tình trạng size trên trang chi tiết ⬜ 5
+- **Bài:** G9.03 §7.4; G4.10 §5
+- **Học được:** ghép dữ liệu ít đổi (có thể cache) với dữ liệu đổi liên tục (đọc tức thời).
+- **Kiểm chứng:** viết ở slice 5.
+
+<details><summary>Vì sao vẫn liệt kê size hết hàng?</summary>
+
+Ẩn đi thì khách tưởng mẫu không có size đó. Hiện và đánh dấu cho khách biết size có, chỉ đang hết.
+</details>
+
+### PDP-07 · Trả giới hạn số lượng ⬜ 5
+- **Bài:** G8.05 §2.5; G4.01 §7
+- **Học được:** đưa luật ra giao diện để chặn sớm, nhưng vẫn kiểm lại ở server.
+- **Bẫy:** chỉ chặn ở giao diện. Gọi thẳng API là vượt giới hạn.
+- **Kiểm chứng:** viết ở slice 5.
+
+<details><summary>Giao diện đã chặn, sao server vẫn phải kiểm?</summary>
+
+Mọi thứ ở client đều sửa được. Giao diện chặn để trải nghiệm tốt; server kiểm để đúng.
+</details>
+
+### PDP-08 · p95 ≤ 200 ms ⬜ M8
+- **Bài:** G5.04 §9–13; G4.10 §4.1, §6.1
+- **Học được:** đo, tìm nút cổ chai, rồi mới quyết định cache; biết chống stampede khi một sản phẩm hot hết hạn cache.
+- **Kiểm chứng:** viết ở M8.
+
+<details><summary>Cache chi tiết sản phẩm thì tình trạng size có bị cũ không?</summary>
+
+Có, nếu cache cả hai. Cache phần mô tả và ảnh, còn tình trạng size đọc riêng mỗi lần (INV-12).
+</details>
+
+---
+
+## 8. Ánh xạ ngược: bài học → ID
+
+Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
+
+| Bài | ID luyện bài đó |
+|---|---|
+| G0.03 Value object | GEN-06, CAT-01, CAT-05, CAT-10 → CAT-13, CAT-19, INV-03 |
+| G0.15 Concurrency | GEN-11, INV-01, INV-02, INV-06 |
+| G0.17 Lý thuyết CSDL | GEN-08, CAT-06, CAT-10, CAT-12, CAT-15, CAT-25, IMG-07, INV-05 |
+| G2.04 PRD và SRS | Toàn bộ SRS |
+| G3.05 State | CAT-19, CAT-21, CAT-22 |
+| G3.07 Hexagonal | GEN-14, CAT-18, IMG-01, PDP-02 |
+| G3.08 Modular monolith, event | INV-08, BRW-11 |
+| G3.09 DDD | CAT-01 → CAT-21, IMG-04, IMG-08, IMG-10 |
+| G4.01 REST | GEN-01, GEN-03 → GEN-11, GEN-14, CAT-07, CAT-16, NAV-03, NAV-04, BRW-07, BRW-09, BRW-10, PDP-01 → PDP-03 |
+| G4.03 Spring Boot | GEN-01, CAT-02, CAT-03 |
+| G4.04 SQL | NAV-01, NAV-02, BRW-02 → BRW-08, PDP-01 |
+| G4.05 Index | CAT-24, INV-09, INV-10, BRW-03, BRW-06 → BRW-08 |
+| G4.06 Transaction | GEN-12, INV-01, INV-04 → INV-06 |
+| G4.07 Locking | GEN-09 → GEN-13, CAT-04, CAT-08, CAT-14, CAT-17, IMG-10, INV-01, INV-04 |
+| G4.10 Cache | NAV-02, INV-12, PDP-06, PDP-08 |
+| G4.12 Idempotency | GEN-13, INV-07 |
+| G5.01 Unit test | CAT-10, CAT-12, CAT-22, INV-11 |
+| G5.03 Integration test | GEN-12, INV-06 |
+| G5.04 E2E, load test | BRW-09, BRW-12, PDP-08 |
+| G6.04 Cloud (object storage) | IMG-01, IMG-09 |
+| G7.01 Logging | GEN-01, GEN-02, GEN-15, INV-05 |
+| G8.01 OWASP | GEN-02, GEN-05, CAT-26, IMG-03, BRW-03, PDP-04, PDP-05 |
+| G8.03 Phân quyền | GEN-04, GEN-05, CAT-26, CAT-27, PDP-04, PDP-05 |
+| G8.05 Bảo mật API | GEN-03, GEN-07, IMG-02 → IMG-04, INV-11, BRW-10, PDP-07 |
+| G9.03 Nhất quán | INV-12, BRW-04, PDP-06 |
+| G9.05 CQRS, Outbox | GEN-15, BRW-01, BRW-11 |
+
+## 9. Lịch sử thay đổi
+
+| Phiên bản | Thay đổi | Lý do |
+|---|---|---|
+| 0.1 | Bản đầu: một thẻ cho mỗi ID còn hiệu lực trong SRS v0.3 | Mỗi slice gom nhiều bài học; theo từng ID thì biết đúng bài nào gắn với việc nào |

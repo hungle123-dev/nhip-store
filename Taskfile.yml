@@ -64,9 +64,14 @@ tasks:
         dir: backend
       - pnpm --dir frontend test
 
+  srs:check:
+    desc: Check the SRS against the tests and the learning cards (docs/product/srs.md section 9.3)
+    cmds: [sh scripts/srs-check.sh]
+
   check:
     desc: Everything CI checks, locally (Definition of Done)
     cmds:
+      - task: srs:check
       - cmd: "{{.MVNW}} -B verify"
         dir: backend
       - pnpm --dir frontend format:check
