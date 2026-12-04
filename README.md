@@ -31,7 +31,7 @@ Không cài Task? Chạy tay:
 
 ```bash
 docker compose -f infra/compose/docker-compose.yml up -d --wait
-cd backend && ./mvnw spring-boot:run          # Windows: mvnw.cmd
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # Windows: mvnw.cmd
 cd frontend && pnpm install && pnpm dev
 ```
 

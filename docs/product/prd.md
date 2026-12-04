@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đã duyệt | 0.4 | <bạn> | <bạn> (vai Product Owner) | 2026-12-04 |
+| Đã duyệt | 0.5 | <bạn> | <bạn> (vai Product Owner) | 2026-12-04 |
 
 > Tên thương hiệu tạm: **NHỊP** (xem Q1). Luật nghiệp vụ chi tiết: [phụ lục E](#e-luật-nghiệp-vụ-br). Nghiên cứu đầu vào: [../research/01-adidas-research.md](../research/01-adidas-research.md).
 > PRD này nói **cái gì** và **vì sao**. Còn **làm thế nào** thì xem [../architecture/architecture.md](../architecture/architecture.md) và [../adr/](../adr/).
@@ -75,7 +75,7 @@ Bản 1 phủ 7 bước đầu ở mức tối thiểu. Đổi trả chỉ ở m
 ### 6.1. Khám phá và danh mục
 | ID | User story | Ưu tiên | Ghi chú AC |
 |---|---|---|---|
-| US-01 | Là khách, tôi muốn duyệt sản phẩm qua menu Nam / Nữ / Trẻ em → Giày / Quần áo / Phụ kiện → loại, để tìm nhanh đúng nhóm | P0 | Danh mục dạng cây, tối đa 3 cấp; URL dễ đọc (`/nam/giay/chay-bo`) |
+| US-01 | Là khách, tôi muốn duyệt sản phẩm qua menu Nam / Nữ / Trẻ em → Giày / Quần áo / Phụ kiện → loại, để tìm nhanh đúng nhóm | P0 | Menu 3 cấp = giới tính × cây danh mục 2 cấp ([ADR-0008](../adr/0008-gender-as-attribute-category-by-type.md)); sản phẩm unisex hiện ở cả Nam và Nữ; URL dễ đọc (`/nam/giay/chay-bo`) |
 | US-02 | Là khách, tôi muốn lọc theo size, màu, khoảng giá, môn thể thao, đang giảm giá, và sắp xếp (mới nhất, giá tăng/giảm, bán chạy), để bớt phải lướt | P0 | Lọc size nghĩa là **còn hàng ở size đó**; nhiều giá trị trong cùng một nhóm lọc là OR, giữa các nhóm là AND; đếm số kết quả; bộ lọc nằm trên URL để chia sẻ được |
 | US-03 | Là khách, tôi muốn tìm kiếm bằng từ khóa và thấy gợi ý khi đang gõ, để tới thẳng sản phẩm | P0 | Không phân biệt dấu ("giay chay bo" vẫn khớp "giày chạy bộ"); gợi ý ≤ 200 ms |
 | US-04 | Là khách, tôi muốn thấy thẻ sản phẩm có ảnh, giá (giá gốc gạch ngang nếu giảm), số phối màu và nhãn (Mới, Bán chạy), để so sánh nhanh | P0 | Rê chuột vào thì đổi sang ảnh thứ hai |
@@ -203,7 +203,7 @@ Chuỗi suy luận con số tải: phụ lục D.
 | M5 | Storefront hoàn chỉnh, SEO, accessibility, deploy staging | G6.01–03 |
 | M6 | Bảo mật + P1 (voucher, wishlist, loyalty, dashboard admin, VNPay sandbox, đo lường): US-05, 08, 09, 12, 15, 20, 21, 25, 26, 37, 40, 41 | G8.x |
 | M7 | Quan sát: log, metrics, tracing, SLO | G7.x |
-| M8 | Drop + phòng chờ + load test (US-27, 28; NFR-03, 04) | G9.x |
+| M8 | Drop + phòng chờ + load test (US-27, 28; NFR-03, 04); đo k6 khi bật và tắt virtual thread rồi mới quyết định bật (bài G4.03, quyết định 7) | G9.x |
 | M9 | **Bản 2: lớp AI**: tìm kiếm ngữ nghĩa, gợi ý, trợ lý mua sắm, tư vấn size | (AI Engineer) |
 
 ### Định hướng bản 2 (AI): ghi trước để thiết kế chừa chỗ
@@ -221,6 +221,7 @@ Chuỗi suy luận con số tải: phụ lục D.
 | 0.1 | Bản nháp đầu | Sau khi nghiên cứu adidas.com.vn |
 | 0.2 | Chốt Q1–Q10; thêm US-34 → US-41 (khách vãng lai, giá/tồn thay đổi trong giỏ, quên mật khẩu, xác thực email, hủy đơn, quản lý nhân viên, phễu chuyển đổi, trang chính sách); thêm phụ lục E (luật nghiệp vụ BR) và F (dữ liệu demo); bổ sung ngoài phạm vi | Rà soát: các chỗ chưa rõ sẽ chặn việc viết code ở M2–M3 |
 | 0.3 | Sửa chỉ số chuyển đổi (≥ 2% phiên → đơn, ≥ 30% giỏ → đơn); thêm BR-45 (trừ tạm điểm); làm rõ BR-17 (webhook trễ); NFR-11 thêm Nghị định 13/2023; thêm NFR-12 (sao lưu); gỡ chi tiết kỹ thuật khỏi Q2, Q9 | Review trước khi bắt đầu M0 |
+| 0.5 | Menu theo ADR-0008 (giới tính là thuộc tính); BR-02 thêm khung giờ sale; BR-63 phục vụ WebP/AVIF qua Next.js; dữ liệu demo theo cây mới | Chốt trước khi viết code M2 |
 | 0.4 | Sửa bảng BR-17/BR-18 bị vỡ; ví dụ tính tiền (phụ lục C) khớp BR-14, BR-19, BR-42; chống dò mã voucher và tra đơn; nhân viên cập nhật `DELIVERED`; sắp lại mốc M0/M1 | Review vòng 2 |
 
 ## Phụ lục
@@ -265,7 +266,7 @@ US-05 home   | US-03 tìm     | US-07 màu/size | US-12 wishlist| US-14 trả ti
 | ID | Luật |
 |---|---|
 | BR-01 | Tiền là VND, số nguyên (đồng), không có số lẻ. Hiển thị theo dạng `2.900.000₫`. |
-| BR-02 | Mỗi phối màu có `list_price` và có thể có `sale_price`. Giá hiện hành = `sale_price` nếu có và đang trong thời gian sale, ngược lại là `list_price`. % giảm hiển thị = làm tròn xuống của `(list − sale) / list`. |
+| BR-02 | Mỗi phối màu có `list_price` và có thể có `sale_price`. Giá hiện hành = `sale_price` nếu có và đang trong thời gian sale (`sale_starts_at` ≤ bây giờ < `sale_ends_at`; không đặt mốc nào thì sale không giới hạn thời gian), ngược lại là `list_price`. `sale_price` phải nhỏ hơn `list_price`. % giảm hiển thị = làm tròn xuống của `(list − sale) / list`. |
 | BR-03 | Thứ tự tính tiền: **tạm tính** (Σ giá hiện hành × số lượng) → **trừ voucher** → **tính phí ship** (dựa trên số tiền sau voucher) → **trừ điểm** → **tổng thanh toán**. Tổng không bao giờ âm. |
 | BR-04 | Giá đã gồm VAT 10%. Bản 1 không tách thuế trên hóa đơn; chỉ lưu `vat_rate` trong đơn để dùng sau này. |
 | BR-05 | Đơn hàng **chụp lại (snapshot)** tên, phối màu, size, đơn giá, các khoản giảm, địa chỉ tại thời điểm đặt. Sửa sản phẩm sau đó không làm đổi đơn cũ. |
@@ -331,7 +332,7 @@ US-05 home   | US-03 tìm     | US-07 màu/size | US-12 wishlist| US-14 trả ti
 | BR-60 | Event đo lường: `product_viewed`, `added_to_cart`, `checkout_started`, `order_placed`, `payment_succeeded`, `search_performed` (kèm số kết quả). Không lưu thông tin cá nhân trong event; dùng id phiên ẩn danh. |
 | BR-61 | Mã đơn có dạng `NP-YYMMDD-XXXX` (4 ký tự Crockford base32, không có ký tự dễ nhầm như O/0, I/1). Không dùng số tăng dần, để không lộ số lượng đơn. |
 | BR-62 | Thời gian lưu dạng UTC, hiển thị theo giờ `Asia/Ho_Chi_Minh`. |
-| BR-63 | Ảnh: mỗi phối màu ⚙3–8 ảnh; upload ≤ 5 MB, nhận JPEG/PNG/WebP, lưu và phục vụ dạng WebP/AVIF; ảnh đầu tiên là ảnh chính, ảnh thứ hai dùng khi rê chuột (US-04). |
+| BR-63 | Ảnh: mỗi phối màu ⚙3–8 ảnh; upload ≤ 5 MB, nhận JPEG/PNG/WebP; lưu ảnh gốc, storefront phục vụ dạng WebP/AVIF qua tối ưu ảnh của Next.js (không chuyển định dạng ở backend); ảnh đầu tiên là ảnh chính, ảnh thứ hai dùng khi rê chuột (US-04). |
 | BR-64 | Email gửi khách: xác nhận đơn, thanh toán thành công, đơn đã gửi đi (kèm mã vận đơn), đơn bị hủy hoặc hết hạn, đặt lại mật khẩu, xác thực email. |
 | BR-65 | Đánh giá (P2): chỉ người có đơn `DELIVERED` chứa sản phẩm đó; mỗi sản phẩm mỗi người 1 đánh giá; admin ẩn được đánh giá vi phạm. |
 
@@ -339,7 +340,7 @@ US-05 home   | US-03 tìm     | US-07 màu/size | US-12 wishlist| US-14 trả ti
 
 | Thứ | Số lượng | Ghi chú |
 |---|---|---|
-| Danh mục | 3 giới tính × 3 nhóm × ~5 loại | Theo cây ở US-01 |
+| Danh mục | 3 nhóm × ~5 loại; sản phẩm phủ đủ 4 giới tính | Theo ADR-0008 |
 | Sản phẩm / phối màu / SKU | ~60 / ~150 / ~900 | Có đủ các trường hợp: đang sale, `excluded_from_promotions`, `max_qty_per_order = 2`, SKU hết hàng, SKU "Sắp hết" |
 | Tài khoản | 1 ADMIN, 1 STAFF, 3 CUSTOMER | Mật khẩu chỉ nằm trong file seed của môi trường dev, **không** dùng cho staging/prod |
 | Đơn hàng | ~200 đơn rải đều trong 90 ngày | Để dashboard (US-25) và phễu (US-40) có số liệu |

@@ -182,7 +182,7 @@ erDiagram
       uuid id PK
       string slug UK
       string name
-      string gender "MEN|WOMEN|KIDS|UNISEX"
+      string gender "MEN|WOMEN|KIDS|UNISEX (ADR-0008)"
       string sport
       string status "DRAFT|ACTIVE|ARCHIVED"
       int max_qty_per_order
@@ -193,7 +193,9 @@ erDiagram
       string color_name
       string color_family "dùng để lọc"
       bigint list_price "VND, đồng"
-      bigint sale_price "nullable"
+      bigint sale_price "nullable, < list_price"
+      timestamptz sale_starts_at "nullable (BR-02)"
+      timestamptz sale_ends_at "nullable (BR-02)"
     }
     SKU {
       uuid id PK
@@ -420,7 +422,7 @@ sequenceDiagram
 
 | Chủ đề | Cách làm |
 |---|---|
-| **Xác thực** | [ADR-0007](../adr/0007-auth-session-and-domains.md): FE proxy `/api` về BE nên trình duyệt chỉ thấy một origin. Access token (JWT, 15 phút) và refresh token (xoay vòng, lưu hash) đều nằm trong cookie `HttpOnly; Secure; SameSite=Lax`; CSRF dùng double-submit token. Refresh token đã dùng mà bị dùng lại thì thu hồi cả chuỗi. Có đăng nhập Google OAuth2. |
+| **Xác thực** | [ADR-0007](../adr/0007-auth-session-and-domains.md): FE proxy `/api` về BE nên trình duyệt chỉ thấy một origin. Access token (JWT, 15 phút) và refresh token (xoay vòng, lưu hash) đều nằm trong cookie `HttpOnly; Secure; SameSite=Lax`; CSRF dùng double-submit token. Refresh token đã dùng mà bị dùng lại thì thu hồi cả chuỗi. Có đăng nhập Google OAuth2. **Trước M3** (chưa có `identity`): API admin dùng HTTP Basic với một tài khoản lấy từ cấu hình, chỉ bật ở profile `local`; quyền đã viết sẵn bằng `@PreAuthorize`, nên M3 chỉ thay cách xác thực. |
 | **Phân quyền** | Vai trò `CUSTOMER`, `STAFF`, `ADMIN`; dùng `@PreAuthorize` ở tầng use case. Kiểm tra quyền sở hữu tài nguyên (đơn của ai) để tránh lỗi IDOR. |
 | **Bảo mật khác** | Mật khẩu băm bằng Argon2id qua `DelegatingPasswordEncoder` (sau này đổi thuật toán được mà không bắt người dùng đặt lại mật khẩu); giới hạn tần suất đăng nhập (Redis token bucket); validate đầu vào (Bean Validation); CORS hẹp; header bảo mật; quét dependency (Dependabot + OWASP dependency-check); secret lấy từ biến môi trường, không commit. |
 | **Cache** | 3 tầng, đều có cách làm mới rõ ràng:<br/>① **FE (Next.js):** trang danh sách và chi tiết render tĩnh rồi làm mới định kỳ (ISR, `revalidate` ⚙60 giây) + làm mới theo tag khi BE báo `ProductPublished`/`PriceChanged` (gọi endpoint revalidate có bảo vệ bằng secret). Tốt cho LCP (NFR-07).<br/>② **BE:** cache-aside trong Redis cho chi tiết sản phẩm và cây danh mục, TTL 10 phút + xóa theo event.<br/>③ **CDN** cho ảnh.<br/>**Không cache tồn kho** ở bất kỳ tầng nào: tình trạng size được FE lấy riêng phía client (`GET /variants/{code}/availability`). |

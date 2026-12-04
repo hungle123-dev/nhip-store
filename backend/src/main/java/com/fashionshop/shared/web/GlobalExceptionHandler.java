@@ -4,6 +4,7 @@ import com.fashionshop.shared.domain.DomainException;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -56,6 +57,31 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .toList();
         problem.setProperty("errors", errors);
         return ResponseEntity.status(status).headers(headers).body(problem);
+    }
+
+    /**
+     * Spring MVC's own errors (400 unreadable body, 404, 405, 415…) arrive here already as Problem Details.
+     * Give them the same {@code type}/{@code code}/{@code traceId} shape as business errors, so the frontend
+     * handles every error by {@code code} alone.
+     */
+    @Override
+    protected @Nullable ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, @Nullable Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        // Spring passes body == null and builds the ProblemDetail inside super, so decorate the result.
+        var response = super.handleExceptionInternal(ex, body, headers, status, request);
+        if (response != null && response.getBody() instanceof ProblemDetail problem && !hasCode(problem)) {
+            decorate(problem, codeFor(status));
+        }
+        return response;
+    }
+
+    private static boolean hasCode(ProblemDetail problem) {
+        return problem.getProperties() != null && problem.getProperties().containsKey("code");
+    }
+
+    private static String codeFor(HttpStatusCode status) {
+        var known = HttpStatus.resolve(status.value());
+        return known == null ? "HTTP_" + status.value() : known.name();
     }
 
     private static void decorate(ProblemDetail problem, String code) {
