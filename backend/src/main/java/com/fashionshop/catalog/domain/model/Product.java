@@ -1,0 +1,242 @@
+package com.fashionshop.catalog.domain.model;
+
+import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
+import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
+import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.valueobject.CatalogPolicy;
+import com.fashionshop.catalog.domain.valueobject.CategoryId;
+import com.fashionshop.catalog.domain.valueobject.NewVariant;
+import com.fashionshop.catalog.domain.valueobject.ProductDetails;
+import com.fashionshop.catalog.domain.valueobject.ProductId;
+import com.fashionshop.catalog.domain.valueobject.SkuSpec;
+import com.fashionshop.catalog.domain.valueobject.Slug;
+import com.fashionshop.catalog.domain.valueobject.VariantCode;
+import com.fashionshop.catalog.domain.valueobject.VariantId;
+import com.fashionshop.catalog.domain.valueobject.VariantPrice;
+import com.fashionshop.shared.domain.SkuId;
+import com.fashionshop.shared.domain.StaleVersionException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Aggregate root of the catalog: a product with its colourways and sizes (ADR-0003, lesson G3.09 4).
+ * Plain Java: how it is stored is the persistence adapter's business (lesson G3.07 8.4).
+ *
+ * <p>Every change goes through a method of this class, which keeps the rules that span the whole cluster
+ * (unique colour per product, unique size per colourway, BR-02 prices, BR-10 limits). Each method ends with
+ * {@link #touch(Instant)}: {@code updatedAt} is the time of the last change anywhere in the product, and
+ * {@code version} counts those changes for optimistic locking (lesson G4.07 5).
+ */
+public final class Product {
+
+    private final ProductId id;
+    private ProductDetails details;
+    private ProductStatus status;
+    private final Instant createdAt;
+    private Instant updatedAt;
+    private final long version;
+    private final List<Variant> variants;
+
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    private Product(
+            ProductId id,
+            ProductDetails details,
+            ProductStatus status,
+            Instant createdAt,
+            Instant updatedAt,
+            long version,
+            List<Variant> variants) {
+        this.id = id;
+        this.details = details;
+        this.status = status;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+        this.version = version;
+        this.variants = new ArrayList<>(variants);
+        this.variants.sort(Comparator.comparingInt(Variant::sortOrder));
+    }
+
+    /** Factory: a new product always starts as a draft, invisible in the shop until published (US-22). */
+    public static Product draft(ProductId id, ProductDetails details, CatalogPolicy policy, Instant now) {
+        checkQuantityLimit(details.maxQuantityPerOrder(), policy);
+        return new Product(id, details, ProductStatus.DRAFT, now, now, 0, List.of());
+    }
+
+    /**
+     * Rebuilds a stored product exactly as it was. For repository adapters only (ArchitectureTest checks
+     * that): it skips the rules of {@link #draft} because stored data already passed them.
+     */
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    public static Product restore(
+            ProductId id,
+            ProductDetails details,
+            ProductStatus status,
+            Instant createdAt,
+            Instant updatedAt,
+            long version,
+            List<Variant> variants) {
+        return new Product(id, details, status, createdAt, updatedAt, version, variants);
+    }
+
+    public void updateDetails(ProductDetails details, CatalogPolicy policy, Instant now) {
+        checkQuantityLimit(details.maxQuantityPerOrder(), policy);
+        if (status != ProductStatus.DRAFT && !this.details.slug().equals(details.slug())) {
+            throw new CatalogRuleViolationException(
+                    CatalogErrorCode.SLUG_LOCKED,
+                    "Chỉ đổi được đường dẫn khi sản phẩm còn là nháp, để link đã chia sẻ không bị hỏng.",
+                    Map.of("slug", this.details.slug().value()));
+        }
+        apply(details, now);
+    }
+
+    public Variant addVariant(VariantId variantId, NewVariant spec, Instant now) {
+        if (variants.stream().anyMatch(v -> v.code().equals(spec.code()))) {
+            throw new IdentifierTakenException(
+                    CatalogErrorCode.VARIANT_CODE_TAKEN,
+                    "Mã phối màu " + spec.code() + " đã được dùng.",
+                    spec.code().value());
+        }
+        ensureColorIsFree(spec.colorName(), null);
+        var variant = Variant.create(variantId, spec, variants.size(), now);
+        variants.add(variant);
+        touch(now);
+        return variant;
+    }
+
+    public void changeVariant(VariantCode code, String colorName, ColorFamily colorFamily, Instant now) {
+        var variant = variant(code);
+        var newName = colorName.strip();
+        ensureColorIsFree(newName, variant);
+        variant.rename(newName, colorFamily, now);
+        touch(now);
+    }
+
+    public void changePrice(VariantCode code, VariantPrice price, Instant now) {
+        variant(code).reprice(price, now);
+        touch(now);
+    }
+
+    public Sku addSku(VariantCode code, SkuId skuId, SkuSpec spec, Instant now) {
+        var gtin = spec.gtin();
+        if (gtin != null && variants.stream().anyMatch(v -> v.hasGtin(gtin))) {
+            throw new IdentifierTakenException(CatalogErrorCode.GTIN_TAKEN, "Mã vạch " + gtin + " đã được dùng.", gtin);
+        }
+        var sku = variant(code).addSku(skuId, spec, now);
+        touch(now);
+        return sku;
+    }
+
+    /**
+     * Removing a size is only safe while the product is a draft: once sold, a size has stock and order
+     * history that point at it.
+     */
+    public void removeSku(VariantCode code, String skuCode, Instant now) {
+        if (status != ProductStatus.DRAFT) {
+            throw new CatalogRuleViolationException(
+                    CatalogErrorCode.SKU_NOT_REMOVABLE,
+                    "Chỉ xóa được size khi sản phẩm còn là nháp.",
+                    Map.of("sku", skuCode, "status", status.name()));
+        }
+        variant(code).removeSku(skuCode, now);
+        touch(now);
+    }
+
+    /**
+     * The admin edited the version they last saw; reject the change if someone saved in between
+     * (lesson G4.07 5.4). The database check at flush still catches two saves racing past this line.
+     */
+    public void ensureVersion(long expected) {
+        if (version() != expected) {
+            throw new StaleVersionException("product", expected, version());
+        }
+    }
+
+    public ProductId id() {
+        return id;
+    }
+
+    public ProductDetails details() {
+        return details;
+    }
+
+    public Slug slug() {
+        return details.slug();
+    }
+
+    public String name() {
+        return details.name();
+    }
+
+    public CategoryId categoryId() {
+        return details.categoryId();
+    }
+
+    public Optional<String> sport() {
+        return Optional.ofNullable(details.sport());
+    }
+
+    public int maxQuantityPerOrder() {
+        return details.maxQuantityPerOrder();
+    }
+
+    public ProductStatus status() {
+        return status;
+    }
+
+    public Instant createdAt() {
+        return createdAt;
+    }
+
+    public Instant updatedAt() {
+        return updatedAt;
+    }
+
+    /** How many times the stored product has changed; the admin sends it back in {@code If-Match}. */
+    public long version() {
+        return version;
+    }
+
+    /** Colourways in display order. A copy: changes go through the product (lesson G3.09 4.5). */
+    public List<Variant> variants() {
+        return List.copyOf(variants);
+    }
+
+    public Variant variant(VariantCode code) {
+        return variants.stream()
+                .filter(v -> v.code().equals(code))
+                .findFirst()
+                .orElseThrow(() -> CatalogItemNotFoundException.variant(code));
+    }
+
+    private void apply(ProductDetails newDetails, Instant now) {
+        this.details = newDetails;
+        touch(now);
+    }
+
+    /** A change anywhere in the product is a change of the product (its version moves with it). */
+    private void touch(Instant now) {
+        this.updatedAt = now;
+    }
+
+    private void ensureColorIsFree(String colorName, @Nullable Variant except) {
+        if (variants.stream().anyMatch(v -> v != except && v.hasColorName(colorName))) {
+            throw new IdentifierTakenException(
+                    CatalogErrorCode.DUPLICATE_COLOR, "Sản phẩm đã có phối màu " + colorName + ".", colorName);
+        }
+    }
+
+    private static void checkQuantityLimit(int maxQuantityPerOrder, CatalogPolicy policy) {
+        if (maxQuantityPerOrder < 1 || maxQuantityPerOrder > policy.maxQuantityPerOrder()) {
+            throw new CatalogRuleViolationException(
+                    CatalogErrorCode.QUANTITY_LIMIT_OUT_OF_RANGE,
+                    "Số lượng tối đa mỗi lần mua phải từ 1 đến " + policy.maxQuantityPerOrder() + ".",
+                    Map.of("max", policy.maxQuantityPerOrder(), "value", maxQuantityPerOrder));
+        }
+    }
+}

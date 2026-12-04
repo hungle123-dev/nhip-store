@@ -111,54 +111,81 @@ shared/
 
 ## 3. Mẫu một module (ví dụ `ordering`)
 
+Ba vòng `domain` → `application` → `infrastructure`, theo `D:/LearningSE/JAVA-SPRING-DDD-HEXAGONAL-TEMPLATE.md`. Không còn thư mục `internal/`: Spring Modulith coi **mọi package con** của module là nội bộ, chỉ package gốc và các `@NamedInterface` là công khai.
+
 ```
 ordering/
 ├── package-info.java               @ApplicationModule(displayName = "Ordering")
 ├── OrderingApi.java                API công khai cho module khác gọi đồng bộ (interface)
-├── OrderView.java                  DTO công khai mà OrderingApi trả về (record)
+├── OrderSummary.java               DTO công khai mà OrderingApi trả về (record)
 ├── events/                         @NamedInterface("events"): event công khai
 │   ├── package-info.java
 │   ├── OrderPlaced.java
 │   └── OrderPaid.java
-└── internal/                       Mọi thứ dưới đây module khác KHÔNG được import
-    ├── domain/                     Thuần nghiệp vụ, không import org.springframework.*
-    │   ├── Order.java              Aggregate root (là JPA entity, xem conventions 2.4)
-    │   ├── OrderLine.java
-    │   ├── OrderStatus.java        enum + bảng chuyển trạng thái hợp lệ
-    │   ├── OrderId.java            record OrderId(UUID value)
-    │   ├── OrderCode.java          Value object NP-YYMMDD-XXXX
-    │   ├── OrderRepository.java    Port: interface, domain định nghĩa
-    │   └── OrderNotCancellableException.java
-    ├── application/                Use case: điều phối, quản lý transaction
-    │   ├── PlaceOrder.java         Mỗi use case một class, method chính là handle(command)
-    │   ├── PlaceOrderCommand.java
-    │   ├── CancelOrder.java
-    │   ├── ExpireOrdersJob.java    @Scheduled, chỉ chạy ở profile worker
-    │   ├── OrderingFacade.java     Cài đặt OrderingApi
-    │   └── listener/
-    │       └── PaymentEventsListener.java
-    ├── web/                        Adapter vào: REST
+│
+├── domain/                         VÒNG TRONG. Thuần Java: chỉ JDK + JSpecify + shared.domain (ADR-0010)
+│   ├── model/                      Aggregate root và entity con của nó, đặt chung để giữ method package-private
+│   │   ├── Order.java              Aggregate root, không annotation JPA
+│   │   ├── OrderLine.java
+│   │   └── OrderStatus.java        enum + bảng chuyển trạng thái hợp lệ
+│   ├── valueobject/                Bất biến, so sánh bằng giá trị
+│   │   ├── OrderId.java            record OrderId(UUID value)
+│   │   └── OrderCode.java          NP-YYMMDD-XXXX
+│   └── exception/
+│       ├── OrderingErrorCode.java  enum implements shared ErrorCode
+│       └── OrderNotCancellableException.java
+│
+├── application/                    VÒNG GIỮA. Điều phối use case, ranh giới transaction
+│   ├── dto/                        Command vào, View ra: giá trị thường, không kiểu domain
+│   │   ├── PlaceOrderCommand.java
+│   │   └── OrderView.java          Ảnh chụp chỉ đọc, dựng trong transaction
+│   ├── port/
+│   │   ├── driving/                Cổng VÀO: adapter gọi
+│   │   │   ├── PlaceOrderUseCase.java     extends UseCase<PlaceOrderCommand, OrderView>
+│   │   │   ├── CancelOrderUseCase.java
+│   │   │   └── OrderQueryUseCase.java     đọc gom theo aggregate: get…, list…
+│   │   └── driven/                 Cổng RA: application cần, infrastructure cài đặt
+│   │       └── OrderRepositoryPort.java   nói bằng kiểu domain
+│   └── service/                    Cài đặt driving port; @Service @Transactional ở đây
+│       ├── PlaceOrderService.java  method execute(command)
+│       ├── CancelOrderService.java
+│       ├── OrderQueryService.java
+│       ├── ExpireOrdersJob.java    @Scheduled, chỉ chạy ở profile worker
+│       └── OrderingFacade.java     Cài đặt OrderingApi
+│
+└── infrastructure/                 VÒNG NGOÀI. Mỗi adapter một package, mọi class trong đó package-private
+    ├── web/                        Adapter vào: REST, chỉ gọi port.driving
     │   ├── OrderController.java
-    │   ├── AdminOrderController.java
+    │   ├── OrderAdminController.java
     │   ├── PlaceOrderRequest.java
-    │   └── OrderResponse.java
-    ├── persistence/                Adapter ra: cài đặt repository
-    │   ├── JpaOrderRepository.java       Spring Data interface
-    │   ├── OrderRepositoryAdapter.java   Cài đặt OrderRepository
-    │   └── OrderQueries.java             Truy vấn đọc bằng JdbcClient
+    │   ├── OrderResponse.java
+    │   └── ApiOrderStatus.java     enum/định dạng của API, có test so với domain
+    ├── listener/                   Adapter vào: event của module khác
+    │   └── PaymentEventsListener.java
+    ├── persistence/                Adapter ra: cài đặt port.driven
+    │   ├── OrderPersistenceAdapter.java
+    │   ├── OrderJpaEntity.java     @Entity chỉ ở đây, private field + getter/setter
+    │   ├── OrderJpaRepository.java Spring Data interface
+    │   ├── OrderMapper.java        @Component chép OrderJpaEntity ↔ Order, gọi Order.restore(...)
+    │   └── OrderQueries.java       Truy vấn đọc bằng JdbcClient
     └── config/
         └── OrderingProperties.java       @ConfigurationProperties("shop.ordering")
 ```
 
-**Hướng phụ thuộc** (ArchUnit kiểm tra):
+**Hướng phụ thuộc** (ArchUnit kiểm tra, `ArchitectureTest`):
 ```
-web ──► application ──► domain ◄── persistence
-                 │
-                 └──► <module khác>.XxxApi / events
+infrastructure.web ─────────► application.port.driving ◄── application.service ──► domain
+                                                                   │                ▲
+infrastructure.persistence ──► application.port.driven ◄───────────┘                │
+        └──────────────────────────────────────────────────────────────────────────┘
 ```
-- `domain` không phụ thuộc gì ngoài `shared.domain` và `jakarta.persistence`.
-- `web` không gọi `persistence` trực tiếp.
-- Module khác chỉ thấy `OrderingApi`, `OrderView`, `events/`.
+- `domain` không phụ thuộc gì ngoài JDK, JSpecify và `domain` khác (kể cả `shared.domain`).
+- `application` không import `infrastructure`, JPA, Hibernate, Spring Data, Spring Web.
+- `infrastructure.web` chỉ thấy `application.dto` và `application.port.driving`: không import `domain`, `service`, `port.driven`, `persistence`.
+- `@Entity` chỉ ở `infrastructure.persistence`, tên kết thúc bằng `JpaEntity`.
+- Chỉ `infrastructure.persistence` được gọi `restore()` của domain.
+- `@Transactional` chỉ ở `application.service`.
+- Module khác chỉ thấy `OrderingApi`, `OrderSummary`, `events/`.
 
 Module nhỏ (ví dụ `geo`, `audit`) được bỏ những thư mục không cần, nhưng **không** được tạo thêm kiểu thư mục khác ngoài mẫu.
 
@@ -214,10 +241,10 @@ frontend/
 
 | Tôi đang viết… | Đặt ở |
 |---|---|
-| Luật nghiệp vụ (ví dụ "đơn COD ≤ 5 triệu") | `backend/.../<module>/internal/domain/` |
-| Một use case mới | `backend/.../<module>/internal/application/<Verb><Noun>.java` |
-| Endpoint mới | `.../<module>/internal/web/`, sau đó chạy `task contracts` để cập nhật `contracts/openapi.json` |
-| Query đọc phức tạp hoặc read model | `.../<module>/internal/persistence/<X>Queries.java` (JdbcClient) |
+| Luật nghiệp vụ (ví dụ "đơn COD ≤ 5 triệu") | `backend/.../<module>/domain/model/` (hoặc `valueobject/`) |
+| Một use case mới | `application/port/driving/<Verb><Noun>UseCase.java` + `application/service/<Verb><Noun>Service.java` + command trong `application/dto/` |
+| Endpoint mới | `.../<module>/infrastructure/web/`, sau đó chạy `task contracts` để cập nhật `contracts/openapi.json` |
+| Query đọc phức tạp hoặc read model | `.../<module>/infrastructure/persistence/<X>Queries.java` (JdbcClient) |
 | Đổi schema DB | `backend/src/main/resources/db/migration/V<yyyyMMddHHmm>__<module>_<mô_tả>.sql` |
 | Thứ nhiều module cần (≥ 3) | `backend/.../shared/` |
 | Trang mới | `frontend/src/app/...` + component trong `features/<x>/components/` |

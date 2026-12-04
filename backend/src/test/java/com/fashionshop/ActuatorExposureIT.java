@@ -4,22 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.RestClient;
 
 /**
  * Only health and info are public; nothing that can leak configuration or memory is exposed
- * (lesson G4.03 11 and 14.2 #7). Same context configuration as ApiContractTest, so Spring reuses it.
+ * (lesson G4.03 11 and 14.2 #7).
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration.class)
-class ActuatorExposureTest {
+@IntegrationTest
+class ActuatorExposureIT {
 
     private final RestClient http;
 
-    ActuatorExposureTest(@Value("${local.server.port}") int port) {
+    ActuatorExposureIT(@Value("${local.server.port}") int port) {
         this.http = RestClient.builder()
                 .baseUrl("http://localhost:" + port)
                 .defaultStatusHandler(HttpStatusCode::isError, (request, response) -> {})

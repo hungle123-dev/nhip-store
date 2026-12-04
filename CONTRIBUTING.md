@@ -23,6 +23,6 @@ Bản tóm tắt của [quy ước code](docs/engineering/coding-conventions.md)
 | Lớp domain sạch, transaction ở use case | ArchUnit                                | `ArchitectureTest`, CI |
 | Format                                 | Spotless (palantir) / Prettier          | pre-commit, CI         |
 | Độ phức tạp, đặt tên                   | Checkstyle / ESLint                     | build, CI              |
-| Hợp đồng API cập nhật                  | `ApiContractTest` + oasdiff             | build, CI              |
+| Hợp đồng API cập nhật                  | `ApiContractIT` + oasdiff               | build, CI              |
 | Định dạng commit                       | `scripts/check-commit-msg.sh`           | commit-msg, tiêu đề PR |
 | Secret                                 | gitleaks                                | pre-commit (nếu có), CI |

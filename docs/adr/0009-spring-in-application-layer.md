@@ -16,14 +16,14 @@
 
 ## Quyết định
 Chọn **(A)**, với ranh giới rõ ràng mà CI kiểm được:
-- `internal/domain`: **không** import `org.springframework..` (ArchUnit). Chỉ được dùng `jakarta.persistence` vì aggregate là JPA entity (coding-conventions 2.4).
-- `internal/application`: được dùng `@Service`/`@Component`, `@Transactional`, `@PreAuthorize`, listener của Modulith. **Một use case = một transaction** (G4.06 mục 11.2); `@Transactional` chỉ ở đây (ArchUnit).
+- `domain`: **không** import `org.springframework..` (ArchUnit). Từ [ADR-0010](0010-pure-domain-separate-persistence-model.md), domain cũng không dùng `jakarta.persistence`: chỉ JDK.
+- `application` (cụ thể `application/service`, [ADR-0011](0011-three-ring-module-layout.md)): được dùng `@Service`/`@Component`, `@Transactional`, `@PreAuthorize`, listener của Modulith. **Một use case = một transaction** (G4.06 mục 11.2); `@Transactional` chỉ ở đây (ArchUnit).
 - Use case và bean có proxy **không** khai báo `final`, và không gọi method `@Transactional` của chính nó (bẫy self-invocation, G4.03 mục 4.3).
-- `DomainException` **không** `sealed`. Thay vào đó mỗi exception mang một `ErrorCode` (mã + HTTP status), nên `GlobalExceptionHandler` không cần `switch` theo từng lớp, và không có nhánh "quên ánh xạ" để trình biên dịch phải bắt.
+- `DomainException` **không** `sealed`. Thay vào đó mỗi exception mang một `ErrorCode` gồm mã (`SLUG_TAKEN`) và **loại lỗi** `ErrorCategory` (`NOT_FOUND`, `CONFLICT`, `RULE_VIOLATION`, `STALE_VERSION`). Domain **không biết HTTP** (G4.01 mục 12.1, quyết định 5 loại phương án "exception mang `httpStatus()`"). `GlobalExceptionHandler` là chỗ duy nhất đổi loại lỗi thành mã HTTP, bằng một `switch` trên enum `ErrorCategory`: thêm loại mới mà quên ánh xạ thì trình biên dịch báo lỗi, đúng lợi ích mà `sealed` mang lại.
 
 ## Hệ quả
 - (+) Ít code lắp ráp; listener, transaction và phân quyền theo method dùng đúng cơ chế chuẩn của Spring.
 - (+) Luật nghiệp vụ vẫn ở domain thuần Java, test bằng JUnit thuần trong vài mili giây.
 - (−) Test use case cần Spring hoặc gọi trực tiếp bằng `new` (constructor injection vẫn cho phép điều này); không dùng lại use case ngoài Spring được.
-- (−) Mất kiểm tra "đã ánh xạ đủ exception" lúc biên dịch; bù lại bằng `ErrorCode` bắt buộc trong constructor của `DomainException`.
+- (+) Vẫn có kiểm tra "đã ánh xạ đủ" lúc biên dịch, nhưng trên `ErrorCategory` (4 giá trị) thay vì trên từng lớp exception.
 - **Khi nào nên xem lại:** khi có đầu vào thứ hai cần dùng lại use case ngoài Spring (CLI, worker viết bằng framework khác), hoặc khi tách một module ra service riêng.

@@ -6,6 +6,11 @@ import com.fashionshop.shared.domain.Money;
 public record MoneyResponse(long amount, String currency) {
 
     public static MoneyResponse of(Money money) {
-        return new MoneyResponse(money.amount(), Money.CURRENCY);
+        return vnd(money.amount());
+    }
+
+    /** For views that carry amounts as plain whole-đồng numbers. */
+    public static MoneyResponse vnd(long amount) {
+        return new MoneyResponse(amount, Money.CURRENCY);
     }
 }

@@ -78,6 +78,6 @@ tasks:
   contracts:
     desc: Regenerate contracts/openapi.json from the code and the typed frontend client from it
     cmds:
-      - cmd: '{{.MVNW}} -B -q test -Dtest=ApiContractTest -Dcontracts.write=true -Dsurefire.failIfNoSpecifiedTests=false'
+      - cmd: '{{.MVNW}} -B -q verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=ApiContractIT -Dcontracts.write=true'
         dir: backend
       - pnpm --dir frontend gen:api

@@ -147,12 +147,12 @@ flowchart TB
 ```
 
 **Luật phụ thuộc** (Spring Modulith verify, chạy trên CI):
-- Một module chỉ gọi module khác qua **API công khai** (package gốc của module). Không được chạm vào `internal`.
+- Một module chỉ gọi module khác qua **API công khai** (package gốc của module). Không được chạm vào package con (nội bộ) của nó.
 - **Không có vòng phụ thuộc, kể cả qua event.** Với Spring Modulith, nghe event của module X nghĩa là phụ thuộc vào X. Vì vậy: module tầng nền **không nghe** event của `ordering`. `ordering` là bên điều phối, tự gọi `inventory.commit()`, `loyalty.earn()`… trong chính transaction của mình (cùng DB nên vẫn nguyên tử).
 - Event chỉ chảy **lên trên**: tầng nền phát event, tầng điều phối và tầng nghe nhận. Một module mới thì phải xác định nó thuộc tầng nào trước khi viết.
 - Mỗi module **sở hữu bảng của mình**; không JOIN chéo sang bảng của module khác. Cần dữ liệu tổng hợp thì dựng read model (`search`).
 
-**Bên trong một module**: hexagonal (G3.07). Cấu trúc thư mục chuẩn và hướng phụ thuộc giữa `domain`, `application`, `web`, `persistence`: xem [repo-structure.md mục 3](../engineering/repo-structure.md#3-mẫu-một-module-ví-dụ-ordering).
+**Bên trong một module**: hexagonal (G3.07). Cấu trúc thư mục chuẩn và hướng phụ thuộc giữa ba vòng `domain`, `application`, `infrastructure` ([ADR-0011](../adr/0011-three-ring-module-layout.md)): xem [repo-structure.md mục 3](../engineering/repo-structure.md#3-mẫu-một-module-ví-dụ-ordering).
 
 ## 6. Mô hình dữ liệu (ERD rút gọn)
 

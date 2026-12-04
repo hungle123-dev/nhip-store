@@ -60,7 +60,9 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: backend-test-reports
-          path: backend/target/surefire-reports
+          path: |
+            backend/target/surefire-reports
+            backend/target/failsafe-reports
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v5

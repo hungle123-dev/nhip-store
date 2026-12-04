@@ -32,6 +32,14 @@ Một khái niệm chỉ có **một** tên, dùng giống nhau ở PRD, code, D
 | Sản phẩm | `Product` | `products` | `/products` |
 | Phối màu | `Variant` | `product_variants` | `/variants` |
 | Size / mã tồn kho | `Sku` | `skus` | — |
+| Giới tính (của sản phẩm) | `Gender`: `MEN`, `WOMEN`, `KIDS`, `UNISEX` | `products.gender` | `gender` |
+| Trạng thái sản phẩm: nháp / đang bán / ngừng bán | `ProductStatus`: `DRAFT`, `ACTIVE`, `ARCHIVED` | `products.status` | `status` |
+| Đăng bán / ngừng bán | `publish` / `archive` | — | `/publish`, `/archive` |
+| Đường dẫn danh mục | `CategoryPath` (`giay/chay-bo`) | `categories.path` | `category` |
+| Nhóm màu (để lọc) | `ColorFamily` | `product_variants.color_family` | `colorFamily` |
+| Giá niêm yết / giá sale / giá hiện hành | `listPrice` / `salePrice` / `currentPrice` | `list_price` / `sale_price` | như code |
+| Khung giờ sale | `saleStartsAt`, `saleEndsAt` | `sale_starts_at`, `sale_ends_at` | như code |
+| Thứ tự size | `sizeOrder` | `skus.size_order` | `sizeOrder` |
 | Tồn kho | `StockItem` | `stock_items` | `/availability` |
 | Giữ hàng | `Reservation` | `stock_reservations` | — |
 | Giỏ hàng | `Cart`, `CartItem` | `carts`, `cart_items` | `/cart` |
@@ -58,14 +66,17 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
 ### 2.2. Đặt tên
 | Loại | Mẫu | Ví dụ |
 |---|---|---|
-| Use case | `<Động từ><Danh từ>` + `handle(...)` | `PlaceOrder.handle(PlaceOrderCommand)` |
+| Use case (ghi) | Port `<Động từ><Danh từ>UseCase extends UseCase<Command, View>`, cài đặt `<Động từ><Danh từ>Service.execute(...)` | `PlaceOrderUseCase` / `PlaceOrderService` |
+| Use case (đọc) | Gom theo aggregate: `<Aggregate>QueryUseCase` với `get…`, `list…`; cài đặt `<Aggregate>QueryService` | `ProductQueryUseCase.getProduct(id)` |
 | Command / Query | `<UseCase>Command`, `<Thứ cần lấy>Query` | `CancelOrderCommand`, `ProductListQuery` |
 | API công khai của module | `<Module>Api`, cài đặt là `<Module>Facade` | `InventoryApi` / `InventoryFacade` |
 | Event | Danh từ + động từ quá khứ, là `record` | `OrderPlaced`, `AvailabilityChanged` |
 | Listener | `<Nguồn>EventsListener` | `PaymentEventsListener` |
-| REST | `<Resource>Controller`, `Admin<Resource>Controller` | `OrderController` |
-| DTO web | `<Hành động>Request`, `<Resource>Response` | `PlaceOrderRequest`, `OrderResponse` |
-| Port / Adapter | `<X>Repository` (domain) / `<X>RepositoryAdapter` | `OrderRepository` / `OrderRepositoryAdapter` |
+| REST | `<Resource>Controller`, `<Resource>AdminController` | `OrderController`, `ProductAdminController` |
+| DTO web | `<Hành động>Request`, `<Resource>Response`; enum của API `Api<Tên>` | `PlaceOrderRequest`, `OrderResponse`, `ApiGender` |
+| Port ra / Adapter | `<X>RepositoryPort` / `<X>PersistenceAdapter` | `OrderRepositoryPort` / `OrderPersistenceAdapter` |
+| Lưu trữ | `<X>JpaEntity`, `<X>JpaRepository`, `<X>Mapper` | `OrderJpaEntity`, `OrderJpaRepository`, `OrderMapper` |
+| Mã lỗi của module | `<Module>ErrorCode` (enum implements `ErrorCode`) | `CatalogErrorCode` |
 | Query đọc bằng SQL | `<X>Queries` | `ProductSearchQueries` |
 | Exception | `<Điều sai>Exception` | `OutOfStockException`, `VoucherExpiredException` |
 | ID có kiểu | `<Entity>Id` (record bọc UUID) | `OrderId`, `SkuId` |
@@ -80,16 +91,21 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
 - Thời gian: `Instant` trong domain, nhận `Clock` qua injection. **Cấm** gọi `Instant.now()` hay `LocalDateTime.now()` trực tiếp (ArchUnit chặn).
 - ID dùng **UUIDv7**, sinh ở ứng dụng (sắp theo thời gian nên index B-tree tốt, và có ID trước khi lưu).
 
-### 2.4. Domain và JPA
-- **Aggregate root đồng thời là JPA entity** (được dùng annotation `jakarta.persistence`, cấm `org.springframework.*` trong `domain`). Lý do: tránh phải map 2 lớp gần giống nhau. Đánh đổi: domain dính một chút JPA, chấp nhận được.
-- Không có setter công khai. Thay đổi trạng thái qua method nghiệp vụ: `order.cancel(reason, clock)`, không có `order.setStatus(...)`.
+### 2.4. Domain, persistence và ranh giới giữa các tầng
+- **Domain thuần Java** ([ADR-0010](../adr/0010-pure-domain-separate-persistence-model.md), bài G3.07): chỉ dùng JDK, `shared.domain` và JSpecify. Không `jakarta.persistence`, không Hibernate, không Spring.
+- **Lưu trữ là việc của `infrastructure`:** class JPA riêng (`ProductJpaEntity`, `VariantJpaEntity`…) trong `infrastructure/persistence`, mang hình dạng của bảng, field `private` kèm getter/setter (đi qua proxy Hibernate an toàn hơn đọc field trực tiếp) và không có luật nào. `<X>Mapper` (`@Component`, cùng package) chép hai chiều. Adapter, class JPA, Spring Data và mapper nằm chung một package và đều package-private: ngoài adapter không ai thấy chúng. Aggregate đã lưu được dựng lại bằng factory `restore(...)`, và chỉ mapper được gọi nó.
+- **Port ra** (`<X>RepositoryPort`) nằm trong `application/port/driven/`; `infrastructure/persistence/<X>PersistenceAdapter` cài đặt nó. **Port vào** (`<X>UseCase`) nằm trong `application/port/driving/`; `application/service` cài đặt, controller chỉ biết interface.
+- **REST chỉ nói chuyện với port vào:** request → command (UUID, String, số) trong `application/dto`, view → response. Enum và định dạng của API (`ApiGender`, `ApiFormats`) khai báo riêng ở `infrastructure/web`, có test so với domain.
+- Domain không có setter công khai (setter chỉ có ở `*JpaEntity`). Thay đổi trạng thái qua method nghiệp vụ: `order.cancel(reason, clock)`, không có `order.setStatus(...)`.
 - Kiểm tra bất biến trong constructor hoặc factory method: `Order.place(...)`. Vi phạm thì ném `DomainException`.
 - Quan hệ giữa các aggregate chỉ tham chiếu bằng **ID**, không bằng object. Ví dụ `OrderLine` giữ `SkuId`, không giữ `@ManyToOne Sku`.
-- `@OneToMany` bên trong một aggregate: `cascade = ALL, orphanRemoval = true`, mặc định `LAZY`. Truy vấn đọc cần nhiều dữ liệu thì dùng `Queries` (JdbcClient), không dùng chuỗi lazy loading.
+- `@OneToMany` giữa các class JPA của một aggregate: `cascade = ALL, orphanRemoval = true`, mặc định `LAZY`. Truy vấn đọc cần nhiều dữ liệu thì dùng `Queries` (JdbcClient), không dùng chuỗi lazy loading.
+- **`domain` chia ba:** `model/` (aggregate root, entity con, enum trạng thái), `valueobject/` (ID có kiểu, `Slug`, `VariantPrice`, spec…), `exception/` (`<Module>ErrorCode` và exception). Root và các entity con **luôn chung `model/`**, để method thay đổi của con (`Variant.reprice`, `Sku.create`) giữ package-private: chỉ root gọi được, trình biên dịch chặn đường vượt mặt root (bài G3.09 mục 4.5). Value object thì bất biến nên method của nó `public` cũng không phá được aggregate.
+- Use case trả **ảnh chụp chỉ đọc bằng giá trị thường** (`ProductView`) dựng trong transaction, không trả aggregate ra controller: không ai sửa được aggregate vòng qua root, và không còn gì lazy phải tải sau khi transaction đóng (`open-in-view: false`).
 - Một bảng chỉ có **một cách ghi**: hoặc JPA hoặc JdbcClient (xem lý do ở câu hỏi JPA/JdbcClient; ví dụ `stock_items` chỉ ghi bằng JdbcClient).
 
 ### 2.5. Tầng application và transaction
-- `@Transactional` **chỉ đặt ở application** (use case, listener). Không đặt ở controller hay repository. Vì sao tầng application được dùng annotation Spring: [ADR-0009](../adr/0009-spring-in-application-layer.md).
+- `@Transactional` **chỉ đặt ở `application/service`** (use case, job). Không đặt ở controller hay repository. Vì sao tầng application được dùng annotation Spring: [ADR-0009](../adr/0009-spring-in-application-layer.md).
 - Bean có proxy (`@Transactional`, `@PreAuthorize`) không khai báo `final`, và không tự gọi method `@Transactional` của chính nó (proxy bị bỏ qua).
 - Use case chỉ đọc thì dùng `@Transactional(readOnly = true)`.
 - **Không gọi ra ngoài** (cổng thanh toán, email, LLM) **bên trong transaction DB.** Ghi DB và phát event trước; việc gọi ra ngoài làm trong listener sau commit, hoặc trong một bước riêng không có transaction (ví dụ khởi tạo thanh toán, tài liệu kiến trúc 7.1). Gọi ra ngoài luôn có **timeout** và **retry có giới hạn kèm backoff** (Resilience4j); chỉ retry thao tác idempotent.
@@ -116,11 +132,14 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
 - Giá trị ⚙ trong PRD phụ lục E: mặc định đặt trong `application.yml`; loại admin được sửa thì đọc từ bảng `settings` (có cache).
 
 ### 2.10. Luật kiến trúc (CI chặn)
-- `ApplicationModules.verify()`: không vòng phụ thuộc, không import `internal` của module khác.
+- `ApplicationModules.verify()`: không vòng phụ thuộc, không import package con (nội bộ) của module khác.
 - ArchUnit:
-  - `..domain..` không phụ thuộc `org.springframework..`
-  - `..web..` không phụ thuộc `..persistence..`
-  - Class `*Controller` chỉ nằm trong `..web..`
+  - `..domain..` chỉ phụ thuộc JDK, JSpecify và `..domain..` (ADR-0010)
+  - `..application..` không phụ thuộc `..infrastructure..`, `shared.web`, `shared.persistence`, JPA, Hibernate, Spring Data, Spring Web
+  - `..infrastructure.web..` không phụ thuộc `..domain..`, `..application.service..`, `..application.port.driven..`, `..infrastructure.persistence..`
+  - `@RestController` của module chỉ nằm trong `..infrastructure.web..`
+  - Class `@Entity` chỉ nằm trong `..infrastructure.persistence..`, tên `*JpaEntity`; `restore(...)` của domain chỉ được gọi từ `..infrastructure.persistence..`
+  - `@Transactional` chỉ ở `..application.service..`
   - Không gọi `Instant.now()` / `LocalDateTime.now()` ngoài `shared.config`
   - Không dùng `@Autowired` trên field: chỉ dùng constructor injection
   - Không dùng `System.out` / `printStackTrace`
