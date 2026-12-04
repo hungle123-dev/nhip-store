@@ -295,6 +295,7 @@ Quy ước:
 | Mọi thứ còn lại | Tự review theo DoD | PR |
 
 ## 10. Definition of Done (một story)
+- [ ] Các yêu cầu SRS của story ([srs.md](../product/srs.md)) đã ✅, cột Kiểm chứng trỏ tới test; `task srs:check` xanh
 - [ ] Acceptance criteria và các luật BR liên quan có test, tên test chứa ID
 - [ ] `task check` xanh ở máy local; CI xanh
 - [ ] Đổi API thì `contracts/openapi.json` đã cập nhật và client FE đã sinh lại
