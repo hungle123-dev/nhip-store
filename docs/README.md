@@ -19,6 +19,8 @@
 | [0005](adr/0005-flash-sale-waiting-room.md) | Phòng chờ ngày drop bằng Redis | Đề xuất |
 | [0006](adr/0006-monorepo-and-tooling.md) | Monorepo, hợp đồng API sinh từ code, bộ công cụ đồng bộ | Chấp nhận |
 | [0007](adr/0007-auth-session-and-domains.md) | Cookie HttpOnly cùng origin, FE proxy `/api` về backend | Chấp nhận |
+| [0008](adr/0008-gender-as-attribute-category-by-type.md) | Giới tính là thuộc tính sản phẩm, cây danh mục theo loại hàng | Chấp nhận |
+| [0009](adr/0009-spring-in-application-layer.md) | Annotation Spring ở tầng application, domain thuần Java | Chấp nhận |
 
 Mẫu ADR mới: [adr/0000-template.md](adr/0000-template.md).
 

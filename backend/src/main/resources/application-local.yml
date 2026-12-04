@@ -1,0 +1,16 @@
+# Developer machine (`task dev:be` turns this profile on). Never enabled on staging or production.
+spring:
+  datasource: # the PostgreSQL of infra/compose; port 15432 avoids clashing with a local install
+    url: ${DB_URL:jdbc:postgresql://localhost:15432/fashionshop}
+    username: ${DB_USER:fashionshop}
+    password: ${DB_PASSWORD:fashionshop}
+  flyway:
+    # Demo data (PRD appendix F) loads after the schema migrations. Seed scripts are repeatable
+    # (R__seed_*.sql) and idempotent, so they re-run whenever their content changes.
+    locations: classpath:db/migration,classpath:db/seed
+
+shop:
+  security:
+    dev-admin: # back-office login until the identity module exists (M3)
+      username: admin
+      password: ${DEV_ADMIN_PASSWORD:local-admin-only}

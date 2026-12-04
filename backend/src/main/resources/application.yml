@@ -1,15 +1,13 @@
-# Defaults target the local stack in infra/compose. Every value that differs per environment
-# comes from an environment variable (12-factor, docs/architecture/architecture.md 9).
+# Shared configuration for every environment. Values that differ per environment come from
+# environment variables with NO default here, so a missing one stops the app at startup instead of
+# silently pointing at localhost (12-factor; lesson G4.03 9.3). Local defaults: application-local.yml.
 spring:
   application:
     name: fashion-shop
-  threads:
-    virtual:
-      enabled: true
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:15432/fashionshop}
-    username: ${DB_USER:fashionshop}
-    password: ${DB_PASSWORD:fashionshop}
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
@@ -31,9 +29,9 @@ spring:
         schema-initialization:
           enabled: false # owned by Flyway
       republish-outstanding-events-on-restart: false # the worker profile turns this on
-  mvc:
-    problemdetails:
-      enabled: true
+  jackson:
+    # API rule: absent values are omitted, never sent as null (docs/engineering/coding-conventions.md 3).
+    default-property-inclusion: non_null
 
 server:
   port: ${PORT:8080}

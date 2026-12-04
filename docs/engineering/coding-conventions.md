@@ -89,7 +89,8 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
 - Một bảng chỉ có **một cách ghi**: hoặc JPA hoặc JdbcClient (xem lý do ở câu hỏi JPA/JdbcClient; ví dụ `stock_items` chỉ ghi bằng JdbcClient).
 
 ### 2.5. Tầng application và transaction
-- `@Transactional` **chỉ đặt ở application** (use case, listener). Không đặt ở controller hay repository.
+- `@Transactional` **chỉ đặt ở application** (use case, listener). Không đặt ở controller hay repository. Vì sao tầng application được dùng annotation Spring: [ADR-0009](../adr/0009-spring-in-application-layer.md).
+- Bean có proxy (`@Transactional`, `@PreAuthorize`) không khai báo `final`, và không tự gọi method `@Transactional` của chính nó (proxy bị bỏ qua).
 - Use case chỉ đọc thì dùng `@Transactional(readOnly = true)`.
 - **Không gọi ra ngoài** (cổng thanh toán, email, LLM) **bên trong transaction DB.** Ghi DB và phát event trước; việc gọi ra ngoài làm trong listener sau commit, hoặc trong một bước riêng không có transaction (ví dụ khởi tạo thanh toán, tài liệu kiến trúc 7.1). Gọi ra ngoài luôn có **timeout** và **retry có giới hạn kèm backoff** (Resilience4j); chỉ retry thao tác idempotent.
 - Listener của event phải **idempotent**, và có test chạy cùng một event 2 lần.

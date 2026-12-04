@@ -32,9 +32,9 @@ tasks:
       - task: infra:up
 
   dev:be:
-    desc: Run the API on PORT (default 8080)
+    desc: Run the API on PORT (default 8080) with the local profile (demo data, dev admin)
     dir: backend
-    cmds: ["{{.MVNW}} spring-boot:run"]
+    cmds: ["{{.MVNW}} spring-boot:run -Dspring-boot.run.profiles=local"]
 
   dev:fe:
     desc: Run the storefront on http://localhost:3000
