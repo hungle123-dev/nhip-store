@@ -1,0 +1,44 @@
+# Local development stack (docs/architecture/architecture.md 9). Not used in production:
+# the VPS has its own compose file with Nginx, the api and worker images (milestone M5).
+name: fashion-shop
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: fashionshop
+      POSTGRES_USER: fashionshop
+      POSTGRES_PASSWORD: fashionshop # local only; real secrets come from the environment
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432" # 15432 avoids clashing with a locally installed PostgreSQL
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fashionshop -d fashionshop"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # web UI
+    profiles: ["mail"] # used from M3 (order emails); start with --profile mail
+
+volumes:
+  postgres-data:
+  redis-data:

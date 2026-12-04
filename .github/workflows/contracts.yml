@@ -1,0 +1,37 @@
+name: contracts
+
+# Blocks breaking API changes (removed or renamed fields, changed types) unless the PR is labelled
+# `breaking-api` and updates the frontend in the same PR (docs/engineering/coding-conventions.md 3.1).
+on:
+  pull_request:
+    paths: ["contracts/openapi.json"]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  breaking-changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Read base contract
+        id: base
+        run: |
+          if git show "origin/${{ github.base_ref }}:contracts/openapi.json" > /tmp/base.json 2>/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No contract on the base branch yet; nothing to compare."
+          fi
+      - name: oasdiff breaking
+        if: steps.base.outputs.exists == 'true'
+        env:
+          ALLOW_BREAKING: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-api') }}
+        run: |
+          fail_on="--fail-on ERR"
+          if [ "$ALLOW_BREAKING" = "true" ]; then fail_on=""; fi
+          docker run --rm -v /tmp:/base -v "$PWD/contracts:/head" tufin/oasdiff:latest \
+            breaking /base/base.json /head/openapi.json --format githubactions $fail_on

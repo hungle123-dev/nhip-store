@@ -1,0 +1,33 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "build(deps)" }
+    groups:
+      spring:
+        patterns: ["org.springframework*", "org.springdoc*"]
+      test:
+        patterns: ["org.testcontainers*", "com.tngtech.archunit*", "org.junit*"]
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "build(deps)" }
+    groups:
+      next-react:
+        patterns: ["next", "react", "react-dom", "eslint-config-next", "@types/react*"]
+      tooling:
+        dependency-type: development
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    commit-message: { prefix: "ci" }
+
+  - package-ecosystem: docker-compose
+    directory: /infra/compose
+    schedule: { interval: monthly }
+    commit-message: { prefix: "build(deps)" }

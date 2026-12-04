@@ -1,0 +1,21 @@
+# Ép LF cho mọi file text, kể cả trên Windows
+* text=auto eol=lf
+
+# Script Windows giữ CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.woff2 binary
+*.jar binary
+
+# File sinh tự động: thu gọn trong diff của GitHub
+contracts/openapi.json linguist-generated=true
+frontend/src/lib/api/generated/** linguist-generated=true
+pnpm-lock.yaml linguist-generated=true -diff

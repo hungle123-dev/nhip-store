@@ -1,0 +1,53 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "Storefront and admin API. Errors follow RFC 9457 Problem Details.",
+    "title" : "NHỊP API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "description" : "Same origin as the storefront (ADR-0007)",
+    "url" : "/"
+  } ],
+  "paths" : {
+    "/api/v1/meta" : {
+      "get" : {
+        "operationId" : "meta",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MetaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Thông tin cơ bản của API, dùng để kiểm tra kết nối",
+        "tags" : [ "Meta" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "MetaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "apiVersion" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "apiVersion", "name", "serverTime" ]
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+name: Bug
+description: Something does not behave as the PRD or a business rule says
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: Include the Problem Details `code` and `traceId` if there is one. }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What should happen, description: Name the story or rule (US-xx, BR-xx) if you know it. }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce }
+    validations: { required: true }

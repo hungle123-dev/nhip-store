@@ -1,0 +1,83 @@
+# Common commands for the whole repo (ADR-0006). Install: `winget install Task.Task` or `brew install go-task`.
+version: "3"
+
+vars:
+  MVNW: '{{if eq OS "windows"}}mvnw.cmd{{else}}./mvnw{{end}}'
+  COMPOSE: docker compose -f infra/compose/docker-compose.yml
+
+tasks:
+  default:
+    cmds: [task --list]
+    silent: true
+
+  setup:
+    desc: Install frontend dependencies and git hooks
+    cmds:
+      - pnpm --dir frontend install
+      - lefthook install
+
+  infra:up:
+    desc: Start PostgreSQL and Redis (add `-- --profile mail` for Mailpit)
+    cmds: ["{{.COMPOSE}} up -d --wait {{.CLI_ARGS}}"]
+
+  infra:down:
+    desc: Stop the local stack (data is kept)
+    cmds: ["{{.COMPOSE}} down"]
+
+  db:reset:
+    desc: Drop local data volumes and start a clean stack (Flyway migrates on next backend start)
+    prompt: This deletes all local PostgreSQL and Redis data. Continue?
+    cmds:
+      - "{{.COMPOSE}} down -v"
+      - task: infra:up
+
+  dev:be:
+    desc: Run the API on PORT (default 8080)
+    dir: backend
+    cmds: ["{{.MVNW}} spring-boot:run"]
+
+  dev:fe:
+    desc: Run the storefront on http://localhost:3000
+    cmds: [pnpm --dir frontend dev]
+
+  dev:
+    desc: Start infra, then API and storefront together
+    deps: [infra:up]
+    cmds:
+      - task: dev:parallel
+
+  dev:parallel:
+    internal: true
+    deps: [dev:be, dev:fe]
+
+  format:
+    desc: Format Java and TypeScript
+    cmds:
+      - cmd: "{{.MVNW}} -q spotless:apply"
+        dir: backend
+      - pnpm --dir frontend format
+
+  test:
+    desc: Run all tests (backend needs Docker for Testcontainers)
+    cmds:
+      - cmd: "{{.MVNW}} -B verify"
+        dir: backend
+      - pnpm --dir frontend test
+
+  check:
+    desc: Everything CI checks, locally (Definition of Done)
+    cmds:
+      - cmd: "{{.MVNW}} -B verify"
+        dir: backend
+      - pnpm --dir frontend format:check
+      - pnpm --dir frontend lint
+      - pnpm --dir frontend typecheck
+      - pnpm --dir frontend test
+      - pnpm --dir frontend build
+
+  contracts:
+    desc: Regenerate contracts/openapi.json from the code and the typed frontend client from it
+    cmds:
+      - cmd: '{{.MVNW}} -B -q test -Dtest=ApiContractTest -Dcontracts.write=true -Dsurefire.failIfNoSpecifiedTests=false'
+        dir: backend
+      - pnpm --dir frontend gen:api

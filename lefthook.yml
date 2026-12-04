@@ -1,0 +1,27 @@
+# Git hooks (ADR-0006). Install once: `lefthook install`. Runs on Windows, macOS and Linux.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: java-format
+      root: backend/
+      glob: "*.java"
+      run: ./mvnw -q spotless:apply # lefthook runs hooks through sh (Git Bash on Windows)
+      stage_fixed: true
+    - name: web-format
+      root: frontend/
+      glob: "*.{ts,tsx,js,mjs,json,css,md}"
+      run: pnpm exec prettier --write {staged_files}
+      stage_fixed: true
+    - name: web-lint
+      root: frontend/
+      glob: "*.{ts,tsx}"
+      run: pnpm exec eslint --max-warnings=0 {staged_files}
+    - name: secrets
+      run: gitleaks git --staged --redact --no-banner
+      skip:
+        - run: "! command -v gitleaks >/dev/null 2>&1" # optional locally; CI always scans
+
+commit-msg:
+  jobs:
+    - name: conventional-commit
+      run: sh scripts/check-commit-msg.sh {1}

@@ -1,0 +1,9 @@
+# Profile for the background process (docs/architecture/architecture.md 4):
+# scheduled jobs and re-delivery of incomplete event publications.
+spring:
+  modulith:
+    events:
+      republish-outstanding-events-on-restart: true
+
+server:
+  port: ${WORKER_PORT:8081}
