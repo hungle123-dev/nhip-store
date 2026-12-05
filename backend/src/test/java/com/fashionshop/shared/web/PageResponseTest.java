@@ -2,6 +2,7 @@ package com.fashionshop.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fashionshop.shared.application.Page;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -29,5 +30,13 @@ class PageResponseTest {
 
         assertThat(page.items()).containsExactly("#1", "#2");
         assertThat(page.page().totalItems()).isEqualTo(2);
+    }
+
+    @Test
+    void wrapsAPageAUseCaseReturned() {
+        var page = PageResponse.from(new Page<>(List.of("a"), 3, 2, 5));
+
+        assertThat(page.items()).containsExactly("a");
+        assertThat(page.page()).isEqualTo(new PageResponse.PageMetadata(3, 2, 5, 3));
     }
 }

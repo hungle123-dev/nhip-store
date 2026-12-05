@@ -17,6 +17,7 @@ import com.fashionshop.catalog.application.port.driving.RemoveSkuUseCase;
 import com.fashionshop.catalog.application.port.driving.UpdateProductDetailsUseCase;
 import com.fashionshop.catalog.application.port.driving.UpdateVariantUseCase;
 import com.fashionshop.shared.web.ETags;
+import com.fashionshop.shared.web.PageResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -78,6 +79,12 @@ class ProductAdminController {
         var view = createProduct.execute(new CreateProductCommand(request.toInput()));
         var location = URI.create("/api/v1/admin/products/" + view.id());
         return respond(ResponseEntity.created(location), view);
+    }
+
+    /** CAT-24, CAT-28, CAT-29: {@code ?status=DRAFT&status=ACTIVE&q=giay&page=1&size=24}. */
+    @GetMapping
+    PageResponse<ProductSummaryResponse> list(@Valid ProductListParams params) {
+        return PageResponse.from(productQuery.listProducts(params.toQuery())).map(ProductSummaryResponse::from);
     }
 
     @GetMapping("/{id}")

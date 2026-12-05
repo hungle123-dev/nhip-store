@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["list"];
         put?: never;
         post: operations["create"];
         delete?: never;
@@ -165,6 +165,20 @@ export interface components {
             amount: number;
             currency: string;
         };
+        PageMetadata: {
+            /** Format: int32 */
+            number: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int64 */
+            totalPages: number;
+        };
+        PageResponseProductSummaryResponse: {
+            items: components["schemas"]["ProductSummaryResponse"][];
+            page: components["schemas"]["PageMetadata"];
+        };
         PriceRequest: {
             /** Format: int64 */
             listPrice: number;
@@ -200,6 +214,14 @@ export interface components {
             slug: string;
             sport?: string;
         };
+        ProductListParams: {
+            /** Format: int32 */
+            page?: number;
+            q?: string;
+            /** Format: int32 */
+            size?: number;
+            status?: ("DRAFT" | "ACTIVE" | "ARCHIVED")[];
+        };
         ProductResponse: {
             care: string;
             category: components["schemas"]["CategoryResponse"];
@@ -221,6 +243,22 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             variants: components["schemas"]["VariantResponse"][];
+        };
+        ProductSummaryResponse: {
+            category: components["schemas"]["CategoryResponse"];
+            /** Format: int32 */
+            colourwayCount: number;
+            id: string;
+            name: string;
+            /** Format: int32 */
+            sizeCount: number;
+            slug: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int64 */
+            version: number;
         };
         SkuResponse: {
             code: string;
@@ -251,6 +289,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list: {
+        parameters: {
+            query: {
+                params: components["schemas"]["ProductListParams"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseProductSummaryResponse"];
+                };
+            };
+        };
+    };
     create: {
         parameters: {
             query?: never;

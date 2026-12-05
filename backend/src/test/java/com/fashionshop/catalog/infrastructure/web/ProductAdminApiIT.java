@@ -123,6 +123,19 @@ class ProductAdminApiIT {
         assertThat(read.getHeaders().getETag()).isEqualTo("\"0\"");
     }
 
+    /** CAT-27 for the list (CAT-24): over real HTTP, through security, JSON and the SQL behind it. */
+    @Test
+    void BR54_staffCanListProducts() {
+        var slug = "list-" + UUID.randomUUID();
+        admin.post().body(productBody(slug, "giay/chay-bo")).retrieve().toBodilessEntity();
+
+        var list = staff.get().uri("?q=" + slug).retrieve().toEntity(String.class);
+
+        assertThat(list.getStatusCode().value()).isEqualTo(200);
+        assertThat(json(list).at("/items/0/slug").asString()).isEqualTo(slug);
+        assertThat(json(list).at("/page/totalItems").asLong()).isEqualTo(1);
+    }
+
     /** CAT-26: the URL rule lets STAFF into the admin API; the use case is what says no. */
     @Test
     void BR54_staffCannotChangeAProduct() {

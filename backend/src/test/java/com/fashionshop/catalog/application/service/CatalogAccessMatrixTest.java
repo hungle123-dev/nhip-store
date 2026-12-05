@@ -9,10 +9,12 @@ import com.fashionshop.catalog.application.dto.AddSkuCommand;
 import com.fashionshop.catalog.application.dto.AddVariantCommand;
 import com.fashionshop.catalog.application.dto.ChangeVariantPriceCommand;
 import com.fashionshop.catalog.application.dto.CreateProductCommand;
+import com.fashionshop.catalog.application.dto.ProductListQuery;
 import com.fashionshop.catalog.application.dto.RemoveSkuCommand;
 import com.fashionshop.catalog.application.dto.UpdateProductDetailsCommand;
 import com.fashionshop.catalog.application.dto.UpdateVariantCommand;
 import com.fashionshop.catalog.application.port.driven.CategoryRepositoryPort;
+import com.fashionshop.catalog.application.port.driven.ProductListPort;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.application.port.driving.AddSkuUseCase;
 import com.fashionshop.catalog.application.port.driving.AddVariantUseCase;
@@ -28,10 +30,11 @@ import com.fashionshop.shared.security.Roles;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.lang.reflect.Modifier;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -76,44 +79,75 @@ class CatalogAccessMatrixTest {
         ANONYMOUS
     }
 
-    /** One row per driving port; columns in {@link Caller} order. */
-    private static final Map<Class<?>, List<Outcome>> MATRIX = Map.of(
-            ProductQueryUseCase.class, List.of(ALLOWED, ALLOWED, DENIED, DENIED), // CAT-27
-            CreateProductUseCase.class, List.of(ALLOWED, DENIED, DENIED, DENIED), // CAT-26 from here on
-            UpdateProductDetailsUseCase.class, List.of(ALLOWED, DENIED, DENIED, DENIED),
-            AddVariantUseCase.class, List.of(ALLOWED, DENIED, DENIED, DENIED),
-            UpdateVariantUseCase.class, List.of(ALLOWED, DENIED, DENIED, DENIED),
-            ChangeVariantPriceUseCase.class, List.of(ALLOWED, DENIED, DENIED, DENIED),
-            AddSkuUseCase.class, List.of(ALLOWED, DENIED, DENIED, DENIED),
-            RemoveSkuUseCase.class, List.of(ALLOWED, DENIED, DENIED, DENIED));
+    /** CAT-27: STAFF reads the catalog. Columns in {@link Caller} order. */
+    private static final List<Outcome> READ = List.of(ALLOWED, ALLOWED, DENIED, DENIED);
+
+    /** CAT-26: only ADMIN changes it. */
+    private static final List<Outcome> WRITE = List.of(ALLOWED, DENIED, DENIED, DENIED);
 
     private static final UUID PRODUCT = UUID.randomUUID();
 
-    /** One call per port. Arguments only need to reach the use case: what it decides next does not matter. */
-    private static final Map<Class<?>, Consumer<ApplicationContext>> CALLS = Map.of(
-            ProductQueryUseCase.class,
-            ctx -> ctx.getBean(ProductQueryUseCase.class).getProduct(PRODUCT),
-            CreateProductUseCase.class,
-            ctx -> ctx.getBean(CreateProductUseCase.class).execute(new CreateProductCommand(Ports.details("nhip-run"))),
-            UpdateProductDetailsUseCase.class,
-            ctx -> ctx.getBean(UpdateProductDetailsUseCase.class)
-                    .execute(new UpdateProductDetailsCommand(PRODUCT, 0, Ports.details("nhip-run"))),
-            AddVariantUseCase.class,
-            ctx -> ctx.getBean(AddVariantUseCase.class)
-                    .execute(new AddVariantCommand(
-                            PRODUCT, 0, "RN1024-WHT", "Trắng", "WHITE", Ports.listPrice(1_890_000))),
-            UpdateVariantUseCase.class,
-            ctx -> ctx.getBean(UpdateVariantUseCase.class)
-                    .execute(new UpdateVariantCommand(PRODUCT, 0, "RN1024-WHT", "Trắng", "WHITE")),
-            ChangeVariantPriceUseCase.class,
-            ctx -> ctx.getBean(ChangeVariantPriceUseCase.class)
-                    .execute(new ChangeVariantPriceCommand(PRODUCT, 0, "RN1024-WHT", Ports.listPrice(1_890_000))),
-            AddSkuUseCase.class,
-            ctx -> ctx.getBean(AddSkuUseCase.class)
-                    .execute(new AddSkuCommand(PRODUCT, 0, "RN1024-WHT", "42", 42, null)),
-            RemoveSkuUseCase.class,
-            ctx -> ctx.getBean(RemoveSkuUseCase.class)
-                    .execute(new RemoveSkuCommand(PRODUCT, 0, "RN1024-WHT", "RN1024-WHT-42")));
+    /**
+     * One row per method of every driving port, not per port: a port that gains a second method would
+     * otherwise keep one tested method and one that nobody checks. Arguments only need to reach the use
+     * case; what it decides next does not matter.
+     */
+    private static final List<Row> MATRIX = List.of(
+            new Row(
+                    ProductQueryUseCase.class,
+                    "getProduct",
+                    READ,
+                    ctx -> ctx.getBean(ProductQueryUseCase.class).getProduct(PRODUCT)),
+            new Row(
+                    ProductQueryUseCase.class,
+                    "listProducts",
+                    READ,
+                    ctx -> ctx.getBean(ProductQueryUseCase.class)
+                            .listProducts(new ProductListQuery(1, 24, Set.of(), null))),
+            new Row(
+                    CreateProductUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(CreateProductUseCase.class)
+                            .execute(new CreateProductCommand(Ports.details("nhip-run")))),
+            new Row(
+                    UpdateProductDetailsUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(UpdateProductDetailsUseCase.class)
+                            .execute(new UpdateProductDetailsCommand(PRODUCT, 0, Ports.details("nhip-run")))),
+            new Row(
+                    AddVariantUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(AddVariantUseCase.class)
+                            .execute(new AddVariantCommand(
+                                    PRODUCT, 0, "RN1024-WHT", "Trắng", "WHITE", Ports.listPrice(1_890_000)))),
+            new Row(
+                    UpdateVariantUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(UpdateVariantUseCase.class)
+                            .execute(new UpdateVariantCommand(PRODUCT, 0, "RN1024-WHT", "Trắng", "WHITE"))),
+            new Row(
+                    ChangeVariantPriceUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(ChangeVariantPriceUseCase.class)
+                            .execute(new ChangeVariantPriceCommand(
+                                    PRODUCT, 0, "RN1024-WHT", Ports.listPrice(1_890_000)))),
+            new Row(
+                    AddSkuUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(AddSkuUseCase.class)
+                            .execute(new AddSkuCommand(PRODUCT, 0, "RN1024-WHT", "42", 42, null))),
+            new Row(
+                    RemoveSkuUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(RemoveSkuUseCase.class)
+                            .execute(new RemoveSkuCommand(PRODUCT, 0, "RN1024-WHT", "RN1024-WHT-42"))));
 
     @Autowired
     ApplicationContext context;
@@ -124,35 +158,40 @@ class CatalogAccessMatrixTest {
     }
 
     static Stream<Arguments> cells() {
-        return MATRIX.entrySet().stream()
+        return MATRIX.stream()
                 .flatMap(row -> Stream.of(Caller.values())
                         .map(caller -> Arguments.of(
-                                Named.of(row.getKey().getSimpleName(), row.getKey()),
+                                Named.of(row.operation(), row),
                                 caller,
-                                row.getValue().get(caller.ordinal()))));
+                                row.outcomes().get(caller.ordinal()))));
     }
 
     @ParameterizedTest(name = "{1} calls {0}: {2}")
     @MethodSource("cells")
-    void BR54_eachRoleMayCallOnlyItsUseCases(Class<?> port, Caller caller, Outcome expected) {
+    void BR54_eachRoleMayCallOnlyItsUseCases(Row row, Caller caller, Outcome expected) {
         signInAs(caller);
 
-        assertThat(outcomeOf(CALLS.get(port))).isEqualTo(expected);
+        assertThat(outcomeOf(row.call())).isEqualTo(expected);
     }
 
-    /** Lesson G8.03 11.3: a new use case without a row turns this red, so nobody forgets to decide who may call it. */
+    /**
+     * Lesson G8.03 11.3: a new use case, or a new method on an existing one, without a row turns this red, so
+     * nobody forgets to decide who may call it.
+     */
     @Test
-    void everyDrivingPortHasARowAndACall() {
-        var ports = new ClassFileImporter()
+    void everyMethodOfEveryDrivingPortHasARow() {
+        var operations = new ClassFileImporter()
                         .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                         .importPackages("com.fashionshop.catalog.application.port.driving")
                         .stream()
                         .filter(JavaClass::isInterface)
-                        .map(JavaClass::getName)
+                        .map(JavaClass::reflect)
+                        .flatMap(port -> Stream.of(port.getMethods())
+                                .filter(method -> !method.isDefault() && !Modifier.isStatic(method.getModifiers()))
+                                .map(method -> port.getSimpleName() + "#" + method.getName()))
                         .collect(Collectors.toSet());
 
-        assertThat(MATRIX.keySet()).extracting(Class::getName).containsExactlyInAnyOrderElementsOf(ports);
-        assertThat(CALLS.keySet()).isEqualTo(MATRIX.keySet());
+        assertThat(MATRIX).extracting(Row::operation).containsExactlyInAnyOrderElementsOf(operations);
     }
 
     private Outcome outcomeOf(Consumer<ApplicationContext> call) {
@@ -182,6 +221,13 @@ class CatalogAccessMatrixTest {
         SecurityContextHolder.setContext(context);
     }
 
+    record Row(String operation, List<Outcome> outcomes, Consumer<ApplicationContext> call) {
+
+        Row(Class<?> port, String method, List<Outcome> outcomes, Consumer<ApplicationContext> call) {
+            this(port.getSimpleName() + "#" + method, outcomes, call);
+        }
+    }
+
     /** The real services and editor, with mocked driven ports: no web, no database. */
     @Configuration(proxyBeanMethods = false)
     @EnableMethodSecurity
@@ -201,6 +247,11 @@ class CatalogAccessMatrixTest {
         @Bean
         ProductRepositoryPort products() {
             return mock(ProductRepositoryPort.class);
+        }
+
+        @Bean
+        ProductListPort productList() {
+            return mock(ProductListPort.class);
         }
 
         @Bean

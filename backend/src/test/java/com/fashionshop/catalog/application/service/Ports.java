@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import com.fashionshop.catalog.application.dto.PriceInput;
 import com.fashionshop.catalog.application.dto.ProductDetailsInput;
 import com.fashionshop.catalog.application.port.driven.CategoryRepositoryPort;
+import com.fashionshop.catalog.application.port.driven.ProductListPort;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.domain.CatalogFixtures;
 import com.fashionshop.catalog.domain.model.Category;
@@ -25,6 +26,7 @@ final class Ports {
 
     final ProductRepositoryPort products = mock(ProductRepositoryPort.class);
     final CategoryRepositoryPort categories = mock(CategoryRepositoryPort.class);
+    final ProductListPort productList = mock(ProductListPort.class);
     final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     final ProductEditor editor = new ProductEditor(products, categories, POLICY, clock);
     final Category runningShoes = CatalogFixtures.runningShoes();

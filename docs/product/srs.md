@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.4 | Chốt Q-S1, Q-S2; tách slice 2b thành 2b-1 → 2b-4 | Slice 2b có khoảng 20 ID, quá lớn cho một lần review |
+| Đang review | 0.5 | CAT-24 viết lại; tách lọc (CAT-28) và tìm (CAT-29) | Câu cũ chưa nói tìm thế nào, sắp theo gì, trả về gì |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -162,10 +162,17 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | CAT-21 | **Khi** quản trị viên ngừng bán một sản phẩm `ACTIVE`, hệ thống phải chuyển nó sang `ARCHIVED`. | US-22 | — | ⬜ 2b-4 |
 | CAT-22 | **Nếu** thao tác đăng bán hoặc ngừng bán không hợp với trạng thái hiện tại (đăng bán sản phẩm đã `ACTIVE`, ngừng bán sản phẩm `DRAFT`), **thì** hệ thống phải trả 422 `INVALID_STATUS_CHANGE` và không đổi gì. | US-22 | — | ⬜ 2b-4 |
 | ~~CAT-23~~ | ~~Báo cho các phần đọc dữ liệu khi trạng thái hoặc giá đổi.~~ **Bỏ ở v0.2:** đây là cách làm (event), không kiểm chứng được từ bên ngoài. Kết quả khách thấy được nằm ở BRW-11. | — | — | — |
-| CAT-24 | Quản trị viên phải xem được danh sách sản phẩm, lọc theo trạng thái và tìm theo tên hoặc slug, phân trang theo GEN-07. | US-22 | — | ⬜ 2b-2 |
+| CAT-24 | Quản trị viên phải xem được danh sách sản phẩm ở mọi trạng thái, phân trang theo GEN-07, sắp theo lần sửa gần nhất trước (cùng thời điểm thì theo ID, để thứ tự là duy nhất). Mỗi dòng có ID, slug, tên, trạng thái, danh mục, số phối màu, số size, thời điểm sửa và phiên bản. | US-22 | `ProductListQueriesIT#CAT24_pagesNeverRepeatOrSkipRowsEvenWhenTimesTie`, `ProductListQueriesIT#CAT24_eachRowCountsItsColourwaysAndSizes`, `ProductAdminControllerTest#CAT24_listAnswersAPageOfRows` | ✅ |
 | CAT-25 | **Nếu** GTIN đã có ở bất kỳ size nào của bất kỳ sản phẩm nào, **thì** hệ thống phải từ chối với 409 `GTIN_TAKEN`. | ADR-0003 | `AddSkuServiceTest#aBarcodeAlreadyOnAnotherSizeIsRefused`, `ProductTest#gtinIsUniqueAcrossTheProductsSizes` | ✅ |
 | CAT-26 | **Nếu** người gọi có vai trò `STAFF`, **thì** hệ thống phải từ chối mọi thao tác thay đổi sản phẩm, phối màu, giá, size, ảnh và trạng thái với 403. Chỉ `ADMIN` được làm các thao tác đó. | US-24, BR-54 | `CatalogAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases`, `ProductAdminApiIT#BR54_staffCannotChangeAProduct`, `ArchitectureTest` (mọi use case phải khai báo quyền) | ✅ |
-| CAT-27 | Người có vai trò `STAFF` phải xem được sản phẩm (CAT-18, CAT-24), để tra mã SKU khi nhập kho. | BR-54 | `CatalogAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases`, `ProductAdminApiIT#BR54_staffCanReadAProduct` | ✅ |
+| CAT-27 | Người có vai trò `STAFF` phải xem được sản phẩm (CAT-18, CAT-24), để tra mã SKU khi nhập kho. | BR-54 | `CatalogAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases`, `ProductAdminApiIT#BR54_staffCanReadAProduct`, `ProductAdminApiIT#BR54_staffCanListProducts` | ✅ |
+| CAT-28 | **Khi** quản trị viên lọc danh sách theo `status` (một hoặc nhiều giá trị), hệ thống phải chỉ trả sản phẩm ở các trạng thái đó. **Nếu** có giá trị không phải `DRAFT`, `ACTIVE`, `ARCHIVED`, **thì** trả 400. | US-22 | `ProductListQueriesIT#CAT28_keepsOnlyTheRequestedStatuses`, `ProductAdminControllerTest#CAT28_anUnknownStatusIs400NamingTheField`, `ProductQueryServiceTest` | ✅ |
+| CAT-29 | **Khi** quản trị viên tìm với `q` (1–100 ký tự), hệ thống phải chỉ trả sản phẩm có tên hoặc slug chứa `q`, không phân biệt hoa thường và dấu (`giay` khớp "Giày"). `%` và `_` trong `q` là ký tự thường. **Nếu** `q` dài hơn 100 ký tự, **thì** trả 400. | US-22 | `ProductListQueriesIT#CAT29_searchIgnoresCaseAndVietnameseAccents`, `ProductListQueriesIT#CAT29_percentAndUnderscoreInTheSearchArePlainText`, `ProductAdminControllerTest#CAT29_aSearchLongerThan100CharactersIs400` | ✅ |
+
+**Ví dụ (CAT-24, CAT-28, CAT-29):**
+- *Given* có "Giày chạy bộ Nhịp Run" (`DRAFT`) và "Áo thun Nhịp" (`ACTIVE`), *when* gọi `?q=giay`, *then* chỉ có "Giày chạy bộ Nhịp Run".
+- *Given* như trên, *when* gọi `?status=ACTIVE&status=ARCHIVED`, *then* chỉ có "Áo thun Nhịp".
+- *Given* 30 sản phẩm, *when* gọi `?size=24&page=2`, *then* trang có 6 dòng, `totalItems` = 30, `totalPages` = 2, và không dòng nào đã có ở trang 1.
 
 **Ví dụ (CAT-20):**
 - *Given* sản phẩm `DRAFT` có phối màu `RN1024-WHT` (2 size, 3 ảnh) và `RN1024-BLK` (0 size, 1 ảnh), *when* đăng bán, *then* 422 `NOT_PUBLISHABLE`, chi tiết liệt kê `RN1024-BLK` thiếu size và thiếu 2 ảnh; trạng thái vẫn `DRAFT`.
@@ -302,7 +309,7 @@ Những chỗ PRD chưa nói đủ để viết yêu cầu. Mỗi câu có **đ�
 |---|---|---|
 | 2a ✅ | Ghi sản phẩm, phối màu, giá, size; API quản trị | CAT-01 → CAT-18, CAT-25, GEN-09 → GEN-14 |
 | 2b-1 | Sửa phân quyền STAFF (ma trận vai trò × use case); test cho GEN-08 | CAT-26, CAT-27, GEN-08 |
-| 2b-2 | Danh sách sản phẩm cho quản trị | CAT-24 |
+| 2b-2 | Danh sách sản phẩm cho quản trị | CAT-24, CAT-28, CAT-29 |
 | 2b-3 | Ảnh sản phẩm; ADR-0012 nơi lưu ảnh | IMG-01 → IMG-10 |
 | 2b-4 | Đăng bán, ngừng bán (cần ảnh để kiểm điều kiện của CAT-20) | CAT-19 → CAT-22 |
 | 3 | Tồn kho quản trị: nhập, điều chỉnh, nhật ký, cảnh báo sắp hết | INV-01 → INV-10 |
@@ -338,7 +345,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Story | Yêu cầu SRS | Đã có test |
 |---|---|---|
-| US-22 | CAT-01 → CAT-27 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 21 / 36 |
+| US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 24 / 38 |
 | US-23 | INV-01 → INV-10 | 0 / 10 |
 | US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 2 / 9 |
 | US-06 | PDP-01, PDP-02 | 0 / 2 |
@@ -350,6 +357,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.5 | Viết lại CAT-24 (thứ tự, nội dung mỗi dòng); tách hai yêu cầu mới CAT-28 (lọc theo nhiều trạng thái) và CAT-29 (tìm theo tên hoặc slug, không phân biệt hoa thường và dấu); thêm ví dụ. Slice 2b-2: CAT-24, CAT-28, CAT-29 ✅ | Câu cũ chưa đủ để viết test; gộp ba ý vào một câu thì không đơn nhất (G2.04) |
 | 0.4 | Chốt Q-S1 (điều kiện đăng bán) và Q-S2 (ảnh đi qua backend); tách slice 2b thành 2b-1 → 2b-4, mỗi phần một PR. Slice 2b-1: CAT-26, CAT-27, GEN-08 ✅ | Slice 2b có khoảng 20 ID, quá lớn cho một lần review |
 | 0.3 | Thêm mục 10 "Học được gì sau mỗi slice": bài học và mục cần đọc, kỹ năng làm được, bằng chứng trong repo, câu hỏi tự kiểm; ánh xạ ngược bài học → yêu cầu | Mỗi slice vừa là việc của sản phẩm vừa là bài thực hành của lộ trình học |
 | 0.2 | Tự review theo G2.04: tách CAT-14 (thêm CAT-25 cho GTIN); bỏ CAT-23, INV-13 (là cách làm, không kiểm chứng được); thêm CAT-26, CAT-27 (STAFF không được sửa sản phẩm và giá, theo US-24 và BR-54); định nghĩa "mới nhất" và "bán chạy" (BRW-07, Q-S6); bổ sung test kiểm chứng cho CAT-07, CAT-16 | Câu không đơn nhất, câu mơ hồ, và một yêu cầu PRD bị bỏ sót |
