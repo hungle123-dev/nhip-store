@@ -20,6 +20,7 @@
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <springdoc.version>3.2.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
+        <awssdk.version>2.60.0</awssdk.version>
         <!-- Build plugins -->
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
@@ -37,6 +38,13 @@
                 <groupId>org.springframework.modulith</groupId>
                 <artifactId>spring-modulith-bom</artifactId>
                 <version>${spring-modulith.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${awssdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -85,6 +93,27 @@
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+
+        <!-- Image storage over the S3 API: R2 in production, S3Mock locally and in tests (ADR-0012) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <exclusions>
+                <!-- The JDK's HttpURLConnection is enough for a few uploads a day -->
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

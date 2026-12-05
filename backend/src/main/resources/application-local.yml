@@ -17,3 +17,11 @@ shop:
     dev-staff: # STAFF reads the catalog but cannot change it (BR-54, CAT-26/27)
       username: staff
       password: ${DEV_STAFF_PASSWORD:local-staff-only}
+  storage: # the S3Mock of infra/compose, standing in for R2 (ADR-0012)
+    endpoint: ${STORAGE_ENDPOINT:http://localhost:19090}
+    region: ${STORAGE_REGION:us-east-1}
+    bucket: ${STORAGE_BUCKET:product-images}
+    access-key: ${STORAGE_ACCESS_KEY:local}
+    secret-key: ${STORAGE_SECRET_KEY:local}
+    path-style: true
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL:http://localhost:19090/product-images}
