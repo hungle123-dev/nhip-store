@@ -20,6 +20,7 @@ import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.catalog.domain.valueobject.VariantCode;
 import com.fashionshop.shared.application.Page;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -166,8 +167,10 @@ class ProductListQueriesIT {
     }
 
     private void setStatus(ProductId id, ProductStatus status) {
-        jdbc.sql("UPDATE catalog.products SET status = ? WHERE id = ?")
-                .params(status.name(), id.value())
+        // A product that left DRAFT has a first publishing time (ck_products_first_published_at).
+        var firstPublishedAt = status == ProductStatus.DRAFT ? null : OffsetDateTime.parse("2026-12-01T00:00Z");
+        jdbc.sql("UPDATE catalog.products SET status = ?, first_published_at = ? WHERE id = ?")
+                .params(status.name(), firstPublishedAt, id.value())
                 .update();
     }
 

@@ -14,6 +14,7 @@ import static org.mockito.Mockito.never;
 
 import com.fashionshop.catalog.application.dto.RemoveImageCommand;
 import com.fashionshop.catalog.application.event.ImageRemoved;
+import com.fashionshop.catalog.domain.CatalogFixtures;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
 import com.fashionshop.catalog.domain.model.Product;
@@ -88,15 +89,8 @@ class RemoveImageServiceTest {
         return product;
     }
 
-    /** As stored once published; publishing arrives in slice 2b-4. */
+    /** As stored once on sale, without the publishing rules (CAT-20) this test is not about. */
     private static Product onSale(Product draft) {
-        return Product.restore(
-                draft.id(),
-                draft.details(),
-                ProductStatus.ACTIVE,
-                draft.createdAt(),
-                draft.updatedAt(),
-                draft.version(),
-                draft.variants());
+        return CatalogFixtures.as(draft, ProductStatus.ACTIVE, NOW);
     }
 }

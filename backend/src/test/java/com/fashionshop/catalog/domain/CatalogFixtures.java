@@ -4,9 +4,13 @@ import com.fashionshop.catalog.domain.model.Category;
 import com.fashionshop.catalog.domain.model.ColorFamily;
 import com.fashionshop.catalog.domain.model.Gender;
 import com.fashionshop.catalog.domain.model.Product;
+import com.fashionshop.catalog.domain.model.ProductStatus;
 import com.fashionshop.catalog.domain.valueobject.CatalogPolicy;
 import com.fashionshop.catalog.domain.valueobject.CategoryId;
 import com.fashionshop.catalog.domain.valueobject.CategoryPath;
+import com.fashionshop.catalog.domain.valueobject.ImageId;
+import com.fashionshop.catalog.domain.valueobject.ImageType;
+import com.fashionshop.catalog.domain.valueobject.NewImage;
 import com.fashionshop.catalog.domain.valueobject.NewVariant;
 import com.fashionshop.catalog.domain.valueobject.ProductDetails;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
@@ -52,6 +56,36 @@ public final class CatalogFixtures {
 
     public static Product draft() {
         return Product.draft(new ProductId(UUID.randomUUID()), details("nhip-run"), POLICY, NOW);
+    }
+
+    /** A draft with everything CAT-20 asks for: a description, and one colourway with a size and 3 images. */
+    public static Product publishableDraft() {
+        var product = draft();
+        var white = new VariantCode("RN1024-WHT");
+        product.addVariant(variantId(), white(white.value()), NOW);
+        product.addSku(white, skuId(), size("42", 42), NOW);
+        for (int i = 0; i < POLICY.minImagesPerVariant(); i++) {
+            var id = new ImageId(UUID.randomUUID());
+            product.addImage(
+                    white, new NewImage(id, ImageType.PNG, "products/p/" + id.value() + ".png", null), POLICY, NOW);
+        }
+        return product;
+    }
+
+    /**
+     * The same product as stored in {@code status}, skipping the transitions this test is not about. A product
+     * that has left DRAFT carries its first publishing time.
+     */
+    public static Product as(Product product, ProductStatus status, @Nullable Instant firstPublishedAt) {
+        return Product.restore(
+                product.id(),
+                product.details(),
+                status,
+                firstPublishedAt,
+                product.createdAt(),
+                product.updatedAt(),
+                product.version(),
+                product.variants());
     }
 
     public static NewVariant white(String code) {

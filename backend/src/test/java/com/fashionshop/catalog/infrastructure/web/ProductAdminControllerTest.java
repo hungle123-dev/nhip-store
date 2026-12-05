@@ -313,6 +313,7 @@ class ProductAdminControllerTest {
                 "UNISEX",
                 null,
                 "DRAFT",
+                null,
                 5,
                 false,
                 List.of(),

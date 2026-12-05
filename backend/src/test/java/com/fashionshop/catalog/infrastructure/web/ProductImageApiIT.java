@@ -11,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -220,8 +221,9 @@ class ProductImageApiIT {
     void IMG08_aColourwayOfAProductOnSaleKeepsItsThreeImagesAndFiles() {
         var colourway = newColourway();
         var ids = threeImages(colourway);
-        jdbc.sql("UPDATE catalog.products SET status = 'ACTIVE' WHERE id = ?") // publishing arrives in 2b-4
-                .param(UUID.fromString(colourway.productId()))
+        // Straight to ACTIVE: publishing (CAT-19) would also need a size, which this test is not about.
+        jdbc.sql("UPDATE catalog.products SET status = 'ACTIVE', first_published_at = ? WHERE id = ?")
+                .params(OffsetDateTime.parse("2026-12-01T00:00Z"), UUID.fromString(colourway.productId()))
                 .update();
 
         var response = remove(admin, colourway, "\"4\"", ids.getFirst());

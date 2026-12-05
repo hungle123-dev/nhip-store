@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.7 | [SRS](srs.md) v0.10 |
+| Đang review | 0.8 | [SRS](srs.md) v0.11 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -428,11 +428,14 @@ Có luật trải trên nhiều phối màu (tên màu không trùng, điều ki
 Mọi field đổi tên trong domain sẽ phá client, và aggregate có thể lộ thứ không nên lộ (G3.07 §8.3, G4.01 §7.1).
 </details>
 
-### CAT-19 · Đăng bán sản phẩm ⬜ 2b-4
+### CAT-19 · Đăng bán sản phẩm ✅
 - **Bài:** G3.05 §3; G0.03 §6.1, §6.5
-- **Học được:** cài vòng đời bằng enum cùng một hàm chuyển trạng thái, và biết khi nào cần State pattern đầy đủ.
-- **Bẫy:** dùng cờ `boolean published`, `archived`, sinh ra trạng thái ma "vừa published vừa archived".
-- **Kiểm chứng:** viết ở slice 2b-4.
+- **Học được:** cài vòng đời bằng enum cùng một bảng chuyển trạng thái (`StatusChange`: mỗi hành động một dòng, gồm trạng thái được bắt đầu và trạng thái đích), và biết khi nào cần State pattern đầy đủ.
+- **Bẫy:**
+  - dùng cờ `boolean published`, `archived`, sinh ra trạng thái ma "vừa published vừa archived";
+  - ghi đè `firstPublishedAt` mỗi lần đăng bán. Đã thử phá: bỏ điều kiện `firstPublishedAt == null` thì `CAT19_anArchivedProductComesBackWithItsFirstPublishingTime` đỏ;
+  - thêm cột mới mà quên các test dựng trạng thái bằng SQL: `ck_products_first_published_at` bắt chúng ngay.
+- **Kiểm chứng:** `ProductPublishRulesTest#CAT19_aCompleteDraftGoesOnSaleAndRecordsWhen`, `ProductPublishRulesTest#CAT19_anArchivedProductComesBackWithItsFirstPublishingTime`, `ProductPublishApiIT#CAT19_aCompleteProductGoesOnSaleWithANewETag`, `ProductPublishApiIT#CAT19_publishingNeedsTheCurrentETag`, `ProductPublishApiIT#CAT19_theDatabaseRefusesAProductOnSaleWithoutAFirstPublishingTime`
 
 <details><summary>Enum + hàm chuyển, hay State pattern với mỗi trạng thái một class?</summary>
 
@@ -442,19 +445,31 @@ Ba trạng thái, ít hành vi khác nhau: enum là đủ và dễ đọc. State
 
 Có, nếu không thì sản phẩm cũ nhảy lên đầu "mới nhất" (BRW-07). Đây là lý do cần lưu riêng thời điểm đăng bán lần đầu.
 </details>
+<details><summary><code>firstPublishedAt</code> chỉ có nghĩa khi đã đăng bán: sao không dùng sealed theo trạng thái (G0.03 §6.5)?</summary>
 
-### CAT-20 · Điều kiện đăng bán ⬜ 2b-4
+Trường này có nghĩa ở 2 trên 3 trạng thái, và đó là trường duy nhất như vậy. Đổi sang sealed sẽ đụng mọi chỗ đang đọc `status`. Enum, cộng một trường có thể null, cộng một ràng buộc ở cả hai nơi (constructor của `Product` và `ck_products_first_published_at`: `DRAFT` đúng khi chưa có thời điểm) là đủ. Khi có trường thứ hai kiểu "chỉ có nghĩa khi X", hãy xem lại.
+</details>
+<details><summary>Vì sao <code>POST …/publish</code> mà không <code>PATCH</code> trường <code>status</code>?</summary>
+
+Đăng bán không phải gán một giá trị: nó kiểm điều kiện (CAT-20), ghi thời điểm lần đầu, và gửi lại thì lỗi (CAT-22). Một URL có tên hành động nói đúng điều đó. Đây là chỗ cố ý làm khác luật "URL là danh từ" (G4.01 §3).
+</details>
+
+### CAT-20 · Điều kiện đăng bán ✅
 - **Bài:** G5.01 §9.2; G3.09 §4.1
-- **Học được:** kiểm một luật trải trên cả cây aggregate và báo đủ mọi chỗ còn thiếu trong một lần.
-- **Bẫy:** ném lỗi ở chỗ thiếu đầu tiên. Admin sửa xong một phối màu lại bị báo phối màu khác.
-- **Kiểm chứng:** viết ở slice 2b-4.
+- **Học được:** kiểm một luật trải trên cả cây aggregate và báo đủ mọi chỗ còn thiếu trong một lần; đưa dữ liệu của lỗi ra client qua `arguments` của Problem Details.
+- **Bẫy:**
+  - ném lỗi ở chỗ thiếu đầu tiên. Admin sửa xong một phối màu lại bị báo phối màu khác;
+  - gom đủ chỗ thiếu trong domain mà `GlobalExceptionHandler` không gửi `arguments` ra ngoài: client chỉ thấy câu thông báo. Trước slice này handler bỏ `arguments`;
+  - đặt từng argument thành một trường riêng của Problem Details: argument tên `status` (đã có ở `SKU_NOT_REMOVABLE`) sẽ đè lên `status` chuẩn. Gom chúng vào một trường `arguments`;
+  - luật nằm ở javadoc và migration ("mô tả bắt buộc khi đăng bán") nhưng SRS không ghi. Đọc code cũ trước khi viết luật mới.
+- **Kiểm chứng:** `ProductPublishRulesTest#CAT20_aProductWithoutDescriptionOrColourwayIsRefusedWithBoth`, `ProductPublishRulesTest#CAT20_everyGapOfEveryColourwayComesInOneError`, `ProductPublishRulesTest#CAT20_aColourwayWithNeitherSizeNorImagesListsBoth`, `ProductPublishRulesTest#CAT20_theImageMinimumComesFromThePolicy`, `PublishProductServiceTest#CAT20_anIncompleteProductIsNotSaved`, `ProductPublishApiIT#CAT20_anIncompleteProductIs422ListingEachGapAndStaysADraft`
 
 <details><summary>Vì sao gom hết chỗ thiếu thay vì báo cái đầu tiên?</summary>
 
 Mỗi lần thử đăng bán là một vòng mất thời gian của admin. Danh sách đủ cho phép sửa một lần.
 </details>
 
-### CAT-21 · Ngừng bán sản phẩm ⬜ 2b-4
+### CAT-21 · Ngừng bán sản phẩm ⬜ 2b-4b
 - **Bài:** G3.05 §3; G3.09 §9
 - **Học được:** ghi nhận sự kiện "đã ngừng bán" để danh sách (BRW-11) và giỏ hàng sau này phản ứng.
 - **Kiểm chứng:** viết ở slice 2b-4.
@@ -464,11 +479,13 @@ Mỗi lần thử đăng bán là một vòng mất thời gian của admin. Dan
 Đơn hàng cũ còn trỏ tới nó, và có thể bán lại. Xóa mềm bằng trạng thái giữ được lịch sử.
 </details>
 
-### CAT-22 · Chuyển trạng thái sai thì 422 ⬜ 2b-4
+### CAT-22 · Chuyển trạng thái sai thì 422 🟡 2b-4b
 - **Bài:** G3.05 §3.3; G5.01 §5.2, §7
 - **Học được:** biến bảng chuyển trạng thái thành test tham số hóa, mỗi ô một test.
-- **Bẫy:** chỉ test đường đi đúng. Lỗi trạng thái hay nằm ở các ô bị cấm.
-- **Kiểm chứng:** viết ở slice 2b-4.
+- **Bẫy:**
+  - chỉ test đường đi đúng. Lỗi trạng thái hay nằm ở các ô bị cấm;
+  - kiểm điều kiện CAT-20 trước trạng thái: đăng bán lại một sản phẩm đang bán mà thiếu ảnh sẽ báo "thiếu ảnh" thay vì "đã đang bán".
+- **Kiểm chứng:** `ProductStatusTransitionTest#CAT22_onlyTheMovesInTheTableAreAllowed` (3 ô đăng bán; 3 ô ngừng bán thêm ở 2b-4b), `ProductStatusTransitionTest#CAT22_publishingAProductOnSaleSaysSoEvenWhenItHasGaps`, `ProductPublishApiIT#CAT22_publishingAProductAlreadyOnSaleIs422`
 
 <details><summary>Đăng bán sản phẩm đã <code>ACTIVE</code>: vì sao báo lỗi mà không lặng lẽ bỏ qua (idempotent)?</summary>
 
@@ -1202,6 +1219,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.8 | Slice 2b-4a: hoàn tất thẻ CAT-19 (bảng chuyển trạng thái, giữ thời điểm đăng bán lần đầu, ràng buộc DB), CAT-20 (gửi `arguments` ra client, luật mô tả bị thiếu trong SRS); CAT-22 xong nửa đăng bán | Thẻ phải khớp với code đã viết |
 | 0.7 | Slice 2b-3c-2: hoàn tất thẻ IMG-08 (outbox để xóa file, bẫy thiếu `@EnableAsync`, listener idempotent) và IMG-10 | Thẻ phải khớp với code đã viết |
 | 0.6 | Thẻ GEN-03: bẫy hai loại exception validate của Spring; GEN-11 thêm test thứ tự kiểm tra | Review toàn bộ code |
 | 0.5 | Slice 2b-3c-1: hoàn tất thẻ IMG-06, IMG-07 (bẫy: chỉ đếm phần tử thì `[C, A, C]` lọt; gửi lại cùng thứ tự không được tăng phiên bản); IMG-10 thêm phần đổi thứ tự; IMG-08 dời sang 2b-3c-2 | Thẻ phải khớp với code đã viết |

@@ -231,6 +231,7 @@ class ProductImageAdminControllerTest {
                 "UNISEX",
                 null,
                 "DRAFT",
+                null,
                 5,
                 false,
                 List.of(),

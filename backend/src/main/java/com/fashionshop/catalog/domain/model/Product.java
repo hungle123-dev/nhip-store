@@ -20,7 +20,9 @@ import com.fashionshop.shared.domain.SkuId;
 import com.fashionshop.shared.domain.StaleVersionException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -40,6 +42,7 @@ public final class Product {
     private final ProductId id;
     private ProductDetails details;
     private ProductStatus status;
+    private @Nullable Instant firstPublishedAt;
     private final Instant createdAt;
     private Instant updatedAt;
     private final long version;
@@ -49,13 +52,19 @@ public final class Product {
             ProductId id,
             ProductDetails details,
             ProductStatus status,
+            @Nullable Instant firstPublishedAt,
             Instant createdAt,
             Instant updatedAt,
             long version,
             List<Variant> variants) {
+        if ((status == ProductStatus.DRAFT) != (firstPublishedAt == null)) {
+            throw new IllegalArgumentException(
+                    "A product has a first publishing time exactly when it is not a draft, got " + status);
+        }
         this.id = id;
         this.details = details;
         this.status = status;
+        this.firstPublishedAt = firstPublishedAt;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.version = version;
@@ -66,7 +75,7 @@ public final class Product {
     /** Factory: a new product always starts as a draft, invisible in the shop until published (US-22). */
     public static Product draft(ProductId id, ProductDetails details, CatalogPolicy policy, Instant now) {
         checkQuantityLimit(details.maxQuantityPerOrder(), policy);
-        return new Product(id, details, ProductStatus.DRAFT, now, now, 0, List.of());
+        return new Product(id, details, ProductStatus.DRAFT, null, now, now, 0, List.of());
     }
 
     /**
@@ -78,11 +87,12 @@ public final class Product {
             ProductId id,
             ProductDetails details,
             ProductStatus status,
+            @Nullable Instant firstPublishedAt,
             Instant createdAt,
             Instant updatedAt,
             long version,
             List<Variant> variants) {
-        return new Product(id, details, status, createdAt, updatedAt, version, variants);
+        return new Product(id, details, status, firstPublishedAt, createdAt, updatedAt, version, variants);
     }
 
     public void updateDetails(ProductDetails details, CatalogPolicy policy, Instant now) {
@@ -182,6 +192,24 @@ public final class Product {
     }
 
     /**
+     * CAT-19, CAT-20: puts a draft or archived product on sale. The status is checked first, so publishing a
+     * product already on sale says so (CAT-22) rather than listing gaps. Then every gap is collected into one
+     * error, so the admin fixes them all in one go instead of one per attempt.
+     *
+     * <p>The first publishing time is kept when an archived product comes back: "newest" (BRW-07) means new to
+     * the shop, and an old product must not jump to the top of the list.
+     */
+    public void publish(CatalogPolicy policy, Instant now) {
+        var next = StatusChange.PUBLISH.from(status);
+        ensurePublishable(policy.minImagesPerVariant());
+        status = next;
+        if (firstPublishedAt == null) {
+            firstPublishedAt = now;
+        }
+        touch(now);
+    }
+
+    /**
      * The admin edited the version they last saw; reject the change if someone saved in between
      * (lesson G4.07 5.4). The database check at flush still catches two saves racing past this line.
      */
@@ -223,6 +251,11 @@ public final class Product {
         return status;
     }
 
+    /** When the product first went on sale; empty while it is a draft. */
+    public Optional<Instant> firstPublishedAt() {
+        return Optional.ofNullable(firstPublishedAt);
+    }
+
     public Instant createdAt() {
         return createdAt;
     }
@@ -256,6 +289,38 @@ public final class Product {
     /** A change anywhere in the product is a change of the product (its version moves with it). */
     private void touch(Instant now) {
         this.updatedAt = now;
+    }
+
+    private void ensurePublishable(int minImages) {
+        var productGaps = new ArrayList<String>();
+        if (details.description().isEmpty()) {
+            productGaps.add(PublishingGap.NO_DESCRIPTION.name());
+        }
+        if (variants.isEmpty()) {
+            productGaps.add(PublishingGap.NO_COLOURWAY.name());
+        }
+        var variantGaps = new LinkedHashMap<String, List<String>>();
+        for (var variant : variants) {
+            var gaps = new ArrayList<String>();
+            if (variant.skus().isEmpty()) {
+                gaps.add(PublishingGap.NO_SIZE.name());
+            }
+            if (variant.images().size() < minImages) {
+                gaps.add(PublishingGap.NOT_ENOUGH_IMAGES.name());
+            }
+            if (!gaps.isEmpty()) {
+                variantGaps.put(variant.code().value(), List.copyOf(gaps));
+            }
+        }
+        if (!productGaps.isEmpty() || !variantGaps.isEmpty()) {
+            throw new CatalogRuleViolationException(
+                    CatalogErrorCode.NOT_PUBLISHABLE,
+                    "Sản phẩm chưa đủ điều kiện đăng bán.",
+                    Map.of(
+                            "product", List.copyOf(productGaps),
+                            "variants", Collections.unmodifiableMap(variantGaps),
+                            "minImages", minImages));
+        }
     }
 
     private String defaultAlt(Variant variant) {
