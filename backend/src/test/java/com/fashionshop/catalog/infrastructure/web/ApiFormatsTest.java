@@ -34,6 +34,8 @@ class ApiFormatsTest {
                 .isEqualTo(names(com.fashionshop.catalog.domain.model.ColorFamily.values()));
         assertThat(names(ApiProductStatus.values()))
                 .isEqualTo(names(com.fashionshop.catalog.domain.model.ProductStatus.values()));
+        assertThat(names(ApiImageRole.values()))
+                .isEqualTo(names(com.fashionshop.catalog.domain.model.ImageRole.values()));
     }
 
     private static String[] names(Enum<?>[] values) {

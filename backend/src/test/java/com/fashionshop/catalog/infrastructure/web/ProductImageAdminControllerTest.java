@@ -8,7 +8,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.fashionshop.catalog.application.dto.AddImageCommand;
 import com.fashionshop.catalog.application.dto.ProductView;
+import com.fashionshop.catalog.application.dto.ReorderImagesCommand;
 import com.fashionshop.catalog.application.port.driving.AddImageUseCase;
+import com.fashionshop.catalog.application.port.driving.ReorderImagesUseCase;
 import com.fashionshop.catalog.domain.TestImages;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
@@ -24,12 +26,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-/** The HTTP contract of image upload; the use case is mocked (its rules: AddImageServiceTest). */
+/** The HTTP contract of the image endpoints; use cases are mocked (their rules: *ServiceTest, domain tests). */
 @WebMvcTest(ProductImageAdminController.class)
 @Import(SecurityConfigTestAccess.class)
 @WithMockUser(roles = "ADMIN")
@@ -44,6 +47,9 @@ class ProductImageAdminControllerTest {
 
     @MockitoBean
     AddImageUseCase addImage;
+
+    @MockitoBean
+    ReorderImagesUseCase reorderImages;
 
     @Test
     void IMG01_passesTheFileAndAltOnAndAnswers201WithTheNewETag() throws Exception {
@@ -110,6 +116,64 @@ class ProductImageAdminControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("UNSUPPORTED_IMAGE");
+    }
+
+    @Test
+    void IMG06_passesTheOrderOnAndAnswers200WithTheNewETag() {
+        given(reorderImages.execute(any())).willReturn(view(5));
+        var first = UUID.randomUUID();
+        var second = UUID.randomUUID();
+
+        var result = mvc.put()
+                .uri(IMAGES + "/order")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"imageIds\":[\"" + first + "\",\"" + second + "\"]}")
+                .header(HttpHeaders.IF_MATCH, "\"4\"")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK).hasHeader(HttpHeaders.ETAG, "\"5\"");
+        verify(reorderImages).execute(new ReorderImagesCommand(PRODUCT, 4, "NR-WHT", List.of(first, second)));
+    }
+
+    @Test
+    void IMG06_anOrderThatIsNotAPermutationIs422WithItsCode() {
+        given(reorderImages.execute(any()))
+                .willThrow(new CatalogRuleViolationException(CatalogErrorCode.INVALID_IMAGE_ORDER, "no", Map.of()));
+
+        var result = mvc.put()
+                .uri(IMAGES + "/order")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"imageIds\":[]}")
+                .header(HttpHeaders.IF_MATCH, "\"0\"")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_IMAGE_ORDER");
+    }
+
+    @Test
+    void IMG06_anIdThatIsNotAUuidIs400() {
+        var result = mvc.put()
+                .uri(IMAGES + "/order")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"imageIds\":[\"first\"]}")
+                .header(HttpHeaders.IF_MATCH, "\"0\"")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(reorderImages);
+    }
+
+    @Test
+    void IMG10_aReorderWithoutIfMatchIs428() {
+        var result = mvc.put()
+                .uri(IMAGES + "/order")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"imageIds\":[]}")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.PRECONDITION_REQUIRED);
+        verifyNoInteractions(reorderImages);
     }
 
     private static ProductView view(long version) {

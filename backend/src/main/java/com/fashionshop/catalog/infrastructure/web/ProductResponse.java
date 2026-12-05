@@ -70,11 +70,14 @@ record ProductResponse(
         }
     }
 
-    /** @param url the original file, loadable as is; resizing and WebP/AVIF are the storefront's job (IMG-09) */
-    record ImageResponse(UUID id, String url, String alt) {
+    /**
+     * @param url the original file, loadable as is; resizing and WebP/AVIF are the storefront's job (IMG-09)
+     * @param role follows the position in the list (IMG-07); it changes only by reordering
+     */
+    record ImageResponse(UUID id, String url, String alt, ApiImageRole role) {
 
         static ImageResponse of(ImageView image) {
-            return new ImageResponse(image.id(), image.url(), image.alt());
+            return new ImageResponse(image.id(), image.url(), image.alt(), ApiImageRole.valueOf(image.role()));
         }
     }
 

@@ -6,9 +6,9 @@ import com.fashionshop.catalog.domain.valueobject.NewImage;
 import java.time.Instant;
 
 /**
- * One photo of a colourway (BR-63). Its place in {@link Variant#images()} is its role: the first is the main
- * image, the second the hover image (IMG-07). No flag is stored for that, so the two can never disagree
- * (lesson G0.17 5).
+ * One photo of a colourway (BR-63). Its place in {@link Variant#images()} is its role ({@link ImageRole#at}):
+ * the first is the main image, the second the hover image (IMG-07). No flag is stored for that, so the two can
+ * never disagree (lesson G0.17 5).
  */
 public final class ProductImage {
 

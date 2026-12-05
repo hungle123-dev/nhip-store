@@ -22,7 +22,8 @@ public enum CatalogErrorCode implements ErrorCode {
     SLUG_LOCKED(ErrorCategory.RULE_VIOLATION),
     SKU_NOT_REMOVABLE(ErrorCategory.RULE_VIOLATION),
     UNSUPPORTED_IMAGE(ErrorCategory.UNSUPPORTED_CONTENT),
-    TOO_MANY_IMAGES(ErrorCategory.RULE_VIOLATION);
+    TOO_MANY_IMAGES(ErrorCategory.RULE_VIOLATION),
+    INVALID_IMAGE_ORDER(ErrorCategory.RULE_VIOLATION);
 
     private final ErrorCategory category;
 

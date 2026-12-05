@@ -17,6 +17,7 @@ import com.fashionshop.catalog.domain.valueobject.NewImage;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.catalog.domain.valueobject.VariantCode;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -85,6 +86,76 @@ class ProductImageRulesTest {
 
         assertThatThrownBy(() -> product.addImage(new VariantCode("RN1024-BLK"), image(null), POLICY, NOW))
                 .isInstanceOf(CatalogItemNotFoundException.class);
+    }
+
+    @Test
+    void IMG06_theImagesTakeTheOrderGivenAndTheProductCountsAsChanged() {
+        var product = withWhite("Giày chạy bộ Nhịp Run");
+        var a = product.addImage(WHITE, image(null), POLICY, NOW);
+        var b = product.addImage(WHITE, image(null), POLICY, NOW);
+        var c = product.addImage(WHITE, image(null), POLICY, NOW);
+        var later = NOW.plus(Duration.ofMinutes(5));
+
+        product.reorderImages(WHITE, List.of(c.id(), a.id(), b.id()), later);
+
+        assertThat(product.variant(WHITE).images()).containsExactly(c, a, b);
+        assertThat(product.updatedAt()).isEqualTo(later);
+    }
+
+    /** PUT is idempotent: the same order twice is one change, not two (lesson G4.01 4). */
+    @Test
+    void IMG06_theCurrentOrderAgainIsNotAChange() {
+        var product = withWhite("Giày chạy bộ Nhịp Run");
+        var a = product.addImage(WHITE, image(null), POLICY, NOW);
+        var b = product.addImage(WHITE, image(null), POLICY, NOW);
+
+        product.reorderImages(WHITE, List.of(a.id(), b.id()), NOW.plus(Duration.ofMinutes(5)));
+
+        assertThat(product.updatedAt()).isEqualTo(NOW);
+    }
+
+    /** Boundary pairs around "each image exactly once" (lesson G5.01 5.4): one short, one extra, one twice. */
+    @Test
+    void IMG06_aListMissingOneImageIsRefusedAndTheOrderStays() {
+        var product = withWhite("Giày chạy bộ Nhịp Run");
+        var a = product.addImage(WHITE, image(null), POLICY, NOW);
+        var b = product.addImage(WHITE, image(null), POLICY, NOW);
+        var c = product.addImage(WHITE, image(null), POLICY, NOW);
+
+        assertInvalidOrder(product, List.of(c.id(), a.id()), "missing", b.id());
+        assertThat(product.variant(WHITE).images()).containsExactly(a, b, c);
+    }
+
+    @Test
+    void IMG06_aListWithAnImageOfAnotherColourwayIsRefused() {
+        var product = withWhite("Giày chạy bộ Nhịp Run");
+        var a = product.addImage(WHITE, image(null), POLICY, NOW);
+        var b = product.addImage(WHITE, image(null), POLICY, NOW);
+        var stranger = new ImageId(UUID.randomUUID());
+
+        assertInvalidOrder(product, List.of(b.id(), a.id(), stranger), "unknown", stranger);
+        assertThat(product.variant(WHITE).images()).containsExactly(a, b);
+    }
+
+    @Test
+    void IMG06_anImageNamedTwiceIsRefusedEvenWhenTheCountIsRight() {
+        var product = withWhite("Giày chạy bộ Nhịp Run");
+        var a = product.addImage(WHITE, image(null), POLICY, NOW);
+        var b = product.addImage(WHITE, image(null), POLICY, NOW);
+        var c = product.addImage(WHITE, image(null), POLICY, NOW);
+
+        assertInvalidOrder(product, List.of(c.id(), a.id(), c.id()), "duplicates", c.id());
+        assertThat(product.variant(WHITE).images()).containsExactly(a, b, c);
+    }
+
+    private static void assertInvalidOrder(Product product, List<ImageId> order, String detail, ImageId named) {
+        assertThatThrownBy(() -> product.reorderImages(WHITE, order, NOW.plus(Duration.ofMinutes(5))))
+                .isInstanceOfSatisfying(CatalogRuleViolationException.class, e -> {
+                    assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_IMAGE_ORDER);
+                    assertThat(e.arguments())
+                            .containsEntry(detail, List.of(named.value().toString()));
+                });
+        assertThat(product.updatedAt()).isEqualTo(NOW);
     }
 
     private static Product withWhite(String name) {

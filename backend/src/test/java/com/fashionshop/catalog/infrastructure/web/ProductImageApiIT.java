@@ -10,7 +10,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -27,7 +29,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** IMG-01 → IMG-05, IMG-09, IMG-10 over real HTTP, with the files landing in an S3 API (S3Mock). */
+/** IMG-01 → IMG-07, IMG-09, IMG-10 over real HTTP, with the files landing in an S3 API (S3Mock). */
 @IntegrationTest
 class ProductImageApiIT {
 
@@ -119,6 +121,89 @@ class ProductImageApiIT {
 
         assertThat(response.getStatusCode().value()).isEqualTo(403);
         assertThat(storedFiles(colourway)).isZero();
+    }
+
+    /** The swap runs into the unique (variant, position) only if that check is not deferred to commit. */
+    @Test
+    void IMG06_aNewOrderIsSavedAndTheRolesFollowIt() {
+        var colourway = newColourway();
+        var ids = threeImages(colourway);
+
+        var response = reorder(admin, colourway, "\"4\"", List.of(ids.get(2), ids.get(0), ids.get(1)));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getHeaders().getETag()).isEqualTo("\"5\"");
+        var images = json(admin.get()
+                        .uri("/" + colourway.productId())
+                        .retrieve()
+                        .toEntity(String.class))
+                .at("/variants/0/images");
+        assertThat(images.findValuesAsString("id")).containsExactly(ids.get(2), ids.get(0), ids.get(1));
+        assertThat(images.findValuesAsString("role")).containsExactly("MAIN", "HOVER", "GALLERY");
+    }
+
+    @Test
+    void IMG06_theCurrentOrderAgainKeepsTheETag() {
+        var colourway = newColourway();
+        var ids = threeImages(colourway);
+
+        var response = reorder(admin, colourway, "\"4\"", ids);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getHeaders().getETag()).isEqualTo("\"4\"");
+    }
+
+    @Test
+    void IMG06_anOrderMissingAnImageIs422AndTheETagStays() {
+        var colourway = newColourway();
+        var ids = threeImages(colourway);
+
+        var response = reorder(admin, colourway, "\"4\"", List.of(ids.get(1), ids.get(0)));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(422);
+        assertThat(json(response).at("/code").asString()).isEqualTo("INVALID_IMAGE_ORDER");
+        assertThat(reorder(admin, colourway, "\"4\"", ids).getHeaders().getETag())
+                .isEqualTo("\"4\"");
+    }
+
+    @Test
+    void IMG10_aReorderAgainstAnOutdatedETagIs412() {
+        var colourway = newColourway();
+        var ids = threeImages(colourway);
+
+        var response = reorder(admin, colourway, "\"3\"", List.of(ids.get(1), ids.get(0), ids.get(2)));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(412);
+    }
+
+    @Test
+    void BR54_staffCannotReorderImages() {
+        var colourway = newColourway();
+        var ids = threeImages(colourway);
+
+        var response = reorder(staff, colourway, "\"4\"", List.of(ids.get(1), ids.get(0), ids.get(2)));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(403);
+    }
+
+    /** Uploads three images (versions 2 to 4) and returns their IDs in display order. */
+    private List<String> threeImages(Colourway colourway) {
+        ResponseEntity<String> last = null;
+        for (int version = 1; version <= 3; version++) {
+            last = upload(admin, colourway, "\"" + version + "\"", TestImages.png(), "shoe.png", null);
+        }
+        return json(last).at("/variants/0/images").findValuesAsString("id");
+    }
+
+    private static ResponseEntity<String> reorder(
+            RestClient client, Colourway colourway, String ifMatch, List<String> imageIds) {
+        return client.put()
+                .uri("/" + colourway.productId() + "/variants/" + colourway.code() + "/images/order")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.IF_MATCH, ifMatch)
+                .body(Map.of("imageIds", imageIds))
+                .retrieve()
+                .toEntity(String.class);
     }
 
     /** A product with one white colourway, at version 1. */

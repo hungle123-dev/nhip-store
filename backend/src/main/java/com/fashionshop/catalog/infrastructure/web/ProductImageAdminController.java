@@ -2,9 +2,12 @@ package com.fashionshop.catalog.infrastructure.web;
 
 import com.fashionshop.catalog.application.dto.AddImageCommand;
 import com.fashionshop.catalog.application.dto.ImageFile;
+import com.fashionshop.catalog.application.dto.ReorderImagesCommand;
 import com.fashionshop.catalog.application.port.driving.AddImageUseCase;
+import com.fashionshop.catalog.application.port.driving.ReorderImagesUseCase;
 import com.fashionshop.shared.web.ETags;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,6 +19,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -34,9 +39,11 @@ import org.springframework.web.multipart.MultipartFile;
 class ProductImageAdminController {
 
     private final AddImageUseCase addImage;
+    private final ReorderImagesUseCase reorderImages;
 
-    ProductImageAdminController(AddImageUseCase addImage) {
+    ProductImageAdminController(AddImageUseCase addImage, ReorderImagesUseCase reorderImages) {
         this.addImage = addImage;
+        this.reorderImages = reorderImages;
     }
 
     /** IMG-01: the file goes last in the colourway's list. A blank {@code alt} becomes "product – colour". */
@@ -53,6 +60,21 @@ class ProductImageAdminController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .eTag(ETags.of(view.version()))
                 .body(ProductResponse.from(view));
+    }
+
+    /**
+     * IMG-06, IMG-07: the whole new order, so sending it twice ends in the same state (PUT, lesson G4.01 4).
+     * The current order again is not a change and keeps the ETag.
+     */
+    @PutMapping("/order")
+    ResponseEntity<ProductResponse> reorder(
+            @PathVariable UUID id,
+            @PathVariable String code,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) @Nullable String ifMatch,
+            @Valid @RequestBody ReorderImagesRequest request) {
+        var command = new ReorderImagesCommand(id, ETags.requireVersion(ifMatch), code, request.imageIds());
+        var view = reorderImages.execute(command);
+        return ResponseEntity.ok().eTag(ETags.of(view.version())).body(ProductResponse.from(view));
     }
 
     /** The multipart file as the use case sees it; its name and {@code Content-Type} are left out on purpose. */

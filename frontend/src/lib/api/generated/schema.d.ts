@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/products/{id}/variants/{code}/images/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reorder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/products/{id}/variants/{code}/price": {
         parameters: {
             query?: never;
@@ -174,6 +190,8 @@ export interface components {
             alt: string;
             /** Format: uuid */
             id: string;
+            /** @enum {string} */
+            role: "MAIN" | "HOVER" | "GALLERY";
             url: string;
         };
         MetaResponse: {
@@ -281,6 +299,9 @@ export interface components {
             updatedAt: string;
             /** Format: int64 */
             version: number;
+        };
+        ReorderImagesRequest: {
+            imageIds: string[];
         };
         SkuResponse: {
             code: string;
@@ -485,6 +506,35 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                 };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+        };
+    };
+    reorder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                id: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderImagesRequest"];
             };
         };
         responses: {

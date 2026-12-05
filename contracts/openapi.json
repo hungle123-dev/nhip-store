@@ -292,6 +292,57 @@
         "tags" : [ "Admin products" ]
       }
     },
+    "/api/v1/admin/products/{id}/variants/{code}/images/order" : {
+      "put" : {
+        "operationId" : "reorder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReorderImagesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Admin products" ]
+      }
+    },
     "/api/v1/admin/products/{id}/variants/{code}/price" : {
       "put" : {
         "operationId" : "changePrice",
@@ -523,11 +574,15 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "MAIN", "HOVER", "GALLERY" ]
+          },
           "url" : {
             "type" : "string"
           }
         },
-        "required" : [ "alt", "id", "url" ]
+        "required" : [ "alt", "id", "role", "url" ]
       },
       "MetaResponse" : {
         "type" : "object",
@@ -822,6 +877,21 @@
           }
         },
         "required" : [ "category", "colourwayCount", "id", "name", "sizeCount", "slug", "status", "updatedAt", "version" ]
+      },
+      "ReorderImagesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "imageIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "imageIds" ]
       },
       "SkuResponse" : {
         "type" : "object",
