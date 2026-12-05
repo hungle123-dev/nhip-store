@@ -153,6 +153,20 @@ public final class Product {
     }
 
     /**
+     * IMG-08: while the product is on sale, each colourway keeps at least ⚙3 images, the same floor CAT-20 checks
+     * when publishing; an invariant holds for the whole time in a state, not only on the way in (lesson G3.09
+     * 4.1). A draft or archived product may go down to none.
+     *
+     * @return the removed image, so the caller can discard its file once the change is committed
+     */
+    public ProductImage removeImage(VariantCode code, ImageId imageId, CatalogPolicy policy, Instant now) {
+        var minToKeep = status == ProductStatus.ACTIVE ? policy.minImagesPerVariant() : 0;
+        var removed = variant(code).removeImage(imageId, minToKeep, now);
+        touch(now);
+        return removed;
+    }
+
+    /**
      * Removing a size is only safe while the product is a draft: once sold, a size has stock and order
      * history that point at it.
      */

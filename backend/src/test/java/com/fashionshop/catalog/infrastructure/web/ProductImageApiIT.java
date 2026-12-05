@@ -1,6 +1,7 @@
 package com.fashionshop.catalog.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.fashionshop.IntegrationTest;
 import com.fashionshop.TestcontainersConfiguration;
@@ -9,6 +10,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -23,13 +25,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** IMG-01 → IMG-07, IMG-09, IMG-10 over real HTTP, with the files landing in an S3 API (S3Mock). */
+/** IMG-01 → IMG-10 over real HTTP, with the files landing in an S3 API (S3Mock). */
 @IntegrationTest
 class ProductImageApiIT {
 
@@ -41,6 +44,9 @@ class ProductImageApiIT {
 
     @Autowired
     S3Client s3;
+
+    @Autowired
+    JdbcClient jdbc;
 
     ProductImageApiIT(@Value("${local.server.port}") int port) {
         var base = RestClient.builder()
@@ -186,6 +192,78 @@ class ProductImageApiIT {
         assertThat(response.getStatusCode().value()).isEqualTo(403);
     }
 
+    /**
+     * The file goes after the commit, on another thread (ADR-0004), hence the wait. The hover image moves up
+     * to become the main one (IMG-07).
+     */
+    @Test
+    void IMG08_aRemovedImageLeavesTheListAndThenTheBucket() {
+        var colourway = newColourway();
+        var ids = threeImages(colourway);
+
+        var response = remove(admin, colourway, "\"4\"", ids.getFirst());
+
+        assertThat(response.getStatusCode().value()).isEqualTo(204);
+        assertThat(response.getHeaders().getETag()).isEqualTo("\"5\"");
+        var images = json(admin.get()
+                        .uri("/" + colourway.productId())
+                        .retrieve()
+                        .toEntity(String.class))
+                .at("/variants/0/images");
+        assertThat(images.findValuesAsString("id")).containsExactly(ids.get(1), ids.get(2));
+        assertThat(images.findValuesAsString("role")).containsExactly("MAIN", "HOVER");
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(storedFiles(colourway)).isEqualTo(2));
+    }
+
+    @Test
+    void IMG08_aColourwayOfAProductOnSaleKeepsItsThreeImagesAndFiles() {
+        var colourway = newColourway();
+        var ids = threeImages(colourway);
+        jdbc.sql("UPDATE catalog.products SET status = 'ACTIVE' WHERE id = ?") // publishing arrives in 2b-4
+                .param(UUID.fromString(colourway.productId()))
+                .update();
+
+        var response = remove(admin, colourway, "\"4\"", ids.getFirst());
+
+        assertThat(response.getStatusCode().value()).isEqualTo(422);
+        assertThat(json(response).at("/code").asString()).isEqualTo("NOT_ENOUGH_IMAGES");
+        assertThat(storedFiles(colourway)).isEqualTo(3);
+    }
+
+    @Test
+    void IMG08_anImageThatIsNotInTheColourwayIs404() {
+        var colourway = newColourway();
+        threeImages(colourway);
+
+        var response = remove(admin, colourway, "\"4\"", UUID.randomUUID().toString());
+
+        assertThat(response.getStatusCode().value()).isEqualTo(404);
+        assertThat(json(response).at("/code").asString()).isEqualTo("IMAGE_NOT_FOUND");
+    }
+
+    @Test
+    void IMG10_aRemovalAgainstAnOutdatedETagIs412AndKeepsTheFile() {
+        var colourway = newColourway();
+        var ids = threeImages(colourway);
+
+        var response = remove(admin, colourway, "\"3\"", ids.getFirst());
+
+        assertThat(response.getStatusCode().value()).isEqualTo(412);
+        assertThat(storedFiles(colourway)).isEqualTo(3);
+    }
+
+    @Test
+    void BR54_staffCannotRemoveImages() {
+        var colourway = newColourway();
+        var ids = threeImages(colourway);
+
+        var response = remove(staff, colourway, "\"4\"", ids.getFirst());
+
+        assertThat(response.getStatusCode().value()).isEqualTo(403);
+        assertThat(storedFiles(colourway)).isEqualTo(3);
+    }
+
     /** Uploads three images (versions 2 to 4) and returns their IDs in display order. */
     private List<String> threeImages(Colourway colourway) {
         ResponseEntity<String> last = null;
@@ -193,6 +271,15 @@ class ProductImageApiIT {
             last = upload(admin, colourway, "\"" + version + "\"", TestImages.png(), "shoe.png", null);
         }
         return json(last).at("/variants/0/images").findValuesAsString("id");
+    }
+
+    private static ResponseEntity<String> remove(
+            RestClient client, Colourway colourway, String ifMatch, String imageId) {
+        return client.delete()
+                .uri("/" + colourway.productId() + "/variants/" + colourway.code() + "/images/" + imageId)
+                .header(HttpHeaders.IF_MATCH, ifMatch)
+                .retrieve()
+                .toEntity(String.class);
     }
 
     private static ResponseEntity<String> reorder(

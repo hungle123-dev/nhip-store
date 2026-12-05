@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.6 | [SRS](srs.md) v0.9 |
+| Đang review | 0.7 | [SRS](srs.md) v0.10 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -701,11 +701,19 @@ Cùng số phần tử, không trùng, và tập ID bằng tập ID hiện có. 
 Cờ và thứ tự có thể lệch nhau (hai ảnh cùng là chính, hoặc không ảnh nào). Suy từ vị trí thì không thể lệch.
 </details>
 
-### IMG-08 · Không xóa ảnh xuống dưới 3 khi đang bán ⬜ 2b-3c-2
-- **Bài:** G3.09 §4.1; G0.03 §6
-- **Học được:** giữ bất biến của trạng thái `ACTIVE` sau mọi thao tác, không chỉ lúc đăng bán.
-- **Bẫy:** chỉ kiểm điều kiện lúc đăng bán, rồi cho xóa ảnh tùy ý sau đó.
-- **Kiểm chứng:** viết ở slice 2b-3c-2.
+### IMG-08 · Không xóa ảnh xuống dưới 3 khi đang bán ✅
+- **Bài:** G3.09 §4.1; G0.03 §6; G9.05 §2–3
+- **Học được:**
+  - giữ bất biến của trạng thái `ACTIVE` sau mọi thao tác, không chỉ lúc đăng bán. Ngưỡng ⚙3 là một giá trị cấu hình (`min-images-per-variant`) mà CAT-20 sẽ dùng lại, nên hai luật không thể lệch nhau;
+  - xóa file ngoài transaction: service phát event `ImageRemoved`, Spring Modulith ghi event vào `event_publication` **cùng transaction** với việc xóa dòng (outbox, ADR-0004), và `ImageFileCleaner` xóa file sau commit trên thread riêng. Rollback thì không có event, nên không xóa nhầm file của ảnh vẫn còn.
+- **Bẫy:**
+  - chỉ kiểm điều kiện lúc đăng bán, rồi cho xóa ảnh tùy ý sau đó;
+  - xóa file trên S3 ngay trong use case: nếu commit hỏng sau đó (412 lúc flush, mất kết nối), dòng vẫn còn mà file đã mất, khách thấy ảnh vỡ;
+  - "xóa sau commit, lỗi thì ghi log": process chết giữa commit và lệnh xóa thì file mồ côi mãi (kịch bản D, E của G9.05 §2). Outbox giữ event chưa xong để worker gửi lại;
+  - quên `@EnableAsync`: `@ApplicationModuleListener` vẫn chạy sau commit nhưng trên thread của request, nên admin phải chờ cả lệnh xóa trên S3. Repo chưa bật async trước slice này;
+  - listener không idempotent. Event có thể đến hai lần; S3 trả 204 cho key không còn, nên xóa lại vô hại (`S3ImageStorageIT` kiểm trên S3 thật).
+- **Làm khác bài:** G9.05 §3 tự viết bảng outbox và một job đọc nó. Ở đây dùng Event Publication Registry có sẵn của Spring Modulith, như ADR-0004 đã chọn.
+- **Kiểm chứng:** `ProductImageRulesTest#IMG08_aColourwayOfAProductOnSaleKeepsAtLeastThreeImages`, `ProductImageRulesTest#IMG08_aProductOnSaleMayGoDownToThreeImages`, `ProductImageRulesTest#IMG08_aDraftMayRemoveItsLastImage`, `ProductImageRulesTest#IMG08_anImageThatIsNotInTheColourwayIsNotFound`, `ProductImageRulesTest#IMG07_removingTheMainImageMakesTheHoverImageTheMainOne`, `RemoveImageServiceTest#IMG08_removesTheImageAndAnnouncesItsFileWithoutDeletingIt`, `RemoveImageServiceTest#IMG08_aRefusedRemovalAnnouncesNothing`, `ImageFileCleanerTest#IMG08_deletesTheFileEveryTimeTheEventArrives`, `S3ImageStorageIT#IMG08_aDeletedFileIsGoneAndDeletingItAgainSucceeds`, `ProductImageApiIT#IMG08_aRemovedImageLeavesTheListAndThenTheBucket`, `ProductImageApiIT#IMG08_aColourwayOfAProductOnSaleKeepsItsThreeImagesAndFiles`, `CatalogPropertiesTest#IMG08_theMinimumToKeepComesFromConfiguration`
 
 <details><summary>Vì sao luật này cùng gốc với CAT-20?</summary>
 
@@ -723,11 +731,11 @@ CAT-20 kiểm lúc bước vào `ACTIVE`; IMG-08 giữ điều đó trong suốt
 Mỗi thiết kế giao diện mới cần một kích thước mới. Đổi kích thước lúc phục vụ (có cache) linh hoạt hơn và không phải xử lý lại toàn bộ ảnh cũ.
 </details>
 
-### IMG-10 · Ảnh cũng theo phiên bản sản phẩm 🟡 2b-3c-2
+### IMG-10 · Ảnh cũng theo phiên bản sản phẩm ✅
 - **Bài:** G4.07 §5.6; G3.09 §6.2
 - **Học được:** áp lại cơ chế ETag/If-Match cho tài nguyên con.
 - **Bẫy:** kiểm phiên bản sau khi đã lưu file: request cũ bị 412 nhưng file vẫn nằm trong bucket. Kiểm trước, lưu sau.
-- **Kiểm chứng:** thêm ảnh: `AddImageServiceTest#IMG10_anOutdatedVersionStoresNothing`, `ProductImageAdminControllerTest#IMG10_withoutIfMatchIs428`, `ProductImageApiIT#IMG10_anUploadAgainstAnOutdatedETagIs412AndNothingIsStored`. Đổi thứ tự: `ReorderImagesServiceTest#IMG10_anOutdatedVersionChangesNothing`, `ProductImageAdminControllerTest#IMG10_aReorderWithoutIfMatchIs428`, `ProductImageApiIT#IMG10_aReorderAgainstAnOutdatedETagIs412`. Xóa: slice 2b-3c-2.
+- **Kiểm chứng:** thêm ảnh: `AddImageServiceTest#IMG10_anOutdatedVersionStoresNothing`, `ProductImageAdminControllerTest#IMG10_withoutIfMatchIs428`, `ProductImageApiIT#IMG10_anUploadAgainstAnOutdatedETagIs412AndNothingIsStored`. Đổi thứ tự: `ReorderImagesServiceTest#IMG10_anOutdatedVersionChangesNothing`, `ProductImageAdminControllerTest#IMG10_aReorderWithoutIfMatchIs428`, `ProductImageApiIT#IMG10_aReorderAgainstAnOutdatedETagIs412`. Xóa: `RemoveImageServiceTest#IMG10_anOutdatedVersionChangesNothing`, `ProductImageAdminControllerTest#IMG10_aRemovalWithoutIfMatchIs428`, `ProductImageApiIT#IMG10_aRemovalAgainstAnOutdatedETagIs412AndKeepsTheFile`.
 
 <details><summary>Ảnh là file, sao phải tăng phiên bản sản phẩm?</summary>
 
@@ -1194,6 +1202,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.7 | Slice 2b-3c-2: hoàn tất thẻ IMG-08 (outbox để xóa file, bẫy thiếu `@EnableAsync`, listener idempotent) và IMG-10 | Thẻ phải khớp với code đã viết |
 | 0.6 | Thẻ GEN-03: bẫy hai loại exception validate của Spring; GEN-11 thêm test thứ tự kiểm tra | Review toàn bộ code |
 | 0.5 | Slice 2b-3c-1: hoàn tất thẻ IMG-06, IMG-07 (bẫy: chỉ đếm phần tử thì `[C, A, C]` lọt; gửi lại cùng thứ tự không được tăng phiên bản); IMG-10 thêm phần đổi thứ tự; IMG-08 dời sang 2b-3c-2 | Thẻ phải khớp với code đã viết |
 | 0.4 | Slice 2b-3a và 2b-3b: hoàn tất thẻ IMG-01 → IMG-05, IMG-09 (test thật, bẫy rút ra khi làm: MinIO ngừng phát hành image, Tomcat cắt kết nối sau 413, WebP và WAV cùng `RIFF`); IMG-10 làm một nửa; IMG-06 → IMG-08 dời sang 2b-3c | Thẻ phải khớp với code đã viết |

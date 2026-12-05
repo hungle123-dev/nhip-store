@@ -8,8 +8,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.fashionshop.catalog.application.dto.AddImageCommand;
 import com.fashionshop.catalog.application.dto.ProductView;
+import com.fashionshop.catalog.application.dto.RemoveImageCommand;
 import com.fashionshop.catalog.application.dto.ReorderImagesCommand;
 import com.fashionshop.catalog.application.port.driving.AddImageUseCase;
+import com.fashionshop.catalog.application.port.driving.RemoveImageUseCase;
 import com.fashionshop.catalog.application.port.driving.ReorderImagesUseCase;
 import com.fashionshop.catalog.domain.TestImages;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
@@ -50,6 +52,9 @@ class ProductImageAdminControllerTest {
 
     @MockitoBean
     ReorderImagesUseCase reorderImages;
+
+    @MockitoBean
+    RemoveImageUseCase removeImage;
 
     @Test
     void IMG01_passesTheFileAndAltOnAndAnswers201WithTheNewETag() throws Exception {
@@ -176,6 +181,42 @@ class ProductImageAdminControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.PRECONDITION_REQUIRED);
         verifyNoInteractions(reorderImages);
+    }
+
+    @Test
+    void IMG08_passesTheImageOnAndAnswers204WithTheNewETag() {
+        given(removeImage.execute(any())).willReturn(view(7));
+        var image = UUID.randomUUID();
+
+        var result = mvc.delete()
+                .uri(IMAGES + "/" + image)
+                .header(HttpHeaders.IF_MATCH, "\"6\"")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NO_CONTENT).hasHeader(HttpHeaders.ETAG, "\"7\"");
+        verify(removeImage).execute(new RemoveImageCommand(PRODUCT, 6, "NR-WHT", image));
+    }
+
+    @Test
+    void IMG08_removingBelowTheMinimumIs422WithItsCode() {
+        given(removeImage.execute(any()))
+                .willThrow(new CatalogRuleViolationException(CatalogErrorCode.NOT_ENOUGH_IMAGES, "no", Map.of()));
+
+        var result = mvc.delete()
+                .uri(IMAGES + "/" + UUID.randomUUID())
+                .header(HttpHeaders.IF_MATCH, "\"0\"")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("NOT_ENOUGH_IMAGES");
+    }
+
+    @Test
+    void IMG10_aRemovalWithoutIfMatchIs428() {
+        var result = mvc.delete().uri(IMAGES + "/" + UUID.randomUUID()).exchange();
+
+        assertThat(result).hasStatus(HttpStatus.PRECONDITION_REQUIRED);
+        verifyNoInteractions(removeImage);
     }
 
     private static ProductView view(long version) {

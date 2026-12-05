@@ -43,6 +43,22 @@ class S3ImageStorageIT {
         assertThat(response.headers().firstValue("Cache-Control")).hasValue(S3ImageStorage.CACHE_CONTROL);
     }
 
+    @Test
+    void IMG08_aDeletedFileIsGoneAndDeletingItAgainSucceeds() throws Exception {
+        var key = storage.keyFor(new ProductId(UUID.randomUUID()), new ImageId(UUID.randomUUID()), ImageType.PNG);
+        storage.store(key, ImageType.PNG, file(TestImages.png()));
+
+        storage.delete(key);
+        storage.delete(key);
+
+        var response = HttpClient.newHttpClient()
+                .send(
+                        HttpRequest.newBuilder(URI.create(storage.publicUrl(key)))
+                                .build(),
+                        HttpResponse.BodyHandlers.discarding());
+        assertThat(response.statusCode()).isEqualTo(404);
+    }
+
     /** A new upload never overwrites an old file, which is what makes {@code immutable} caching safe. */
     @Test
     void eachImageGetsItsOwnKeyUnderItsProduct() {

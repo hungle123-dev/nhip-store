@@ -51,6 +51,12 @@ class S3ImageStorage implements ImageStoragePort {
         }
     }
 
+    /** S3 answers 204 for a key that is not there, which is what makes a retried delete harmless. */
+    @Override
+    public void delete(String key) {
+        s3.deleteObject(request -> request.bucket(properties.bucket()).key(key));
+    }
+
     @Override
     public String publicUrl(String key) {
         var base = properties.publicBaseUrl().toString();

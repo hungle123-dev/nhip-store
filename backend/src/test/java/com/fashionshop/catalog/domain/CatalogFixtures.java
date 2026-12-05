@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 public final class CatalogFixtures {
 
     public static final Instant NOW = Instant.parse("2026-12-04T03:00:00Z");
-    public static final CatalogPolicy POLICY = new CatalogPolicy(5, 8);
+    public static final CatalogPolicy POLICY = new CatalogPolicy(5, 3, 8);
     public static final CategoryId RUNNING_SHOES =
             new CategoryId(UUID.fromString("0193a000-0000-7000-8000-000000000101"));
 

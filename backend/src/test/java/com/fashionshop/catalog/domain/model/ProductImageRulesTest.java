@@ -17,6 +17,7 @@ import com.fashionshop.catalog.domain.valueobject.NewImage;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.catalog.domain.valueobject.VariantCode;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 class ProductImageRulesTest {
 
     private static final VariantCode WHITE = new VariantCode("RN1024-WHT");
+    private static final Instant LATER = NOW.plus(Duration.ofMinutes(5));
 
     @Test
     void IMG01_aNewImageGoesLastAndTheProductCountsAsChanged() {
@@ -146,6 +148,83 @@ class ProductImageRulesTest {
 
         assertInvalidOrder(product, List.of(c.id(), a.id(), c.id()), "duplicates", c.id());
         assertThat(product.variant(WHITE).images()).containsExactly(a, b, c);
+    }
+
+    /** Boundary pair (lesson G5.01 5.4): on sale with 3 images, none may go; with 4, one may. */
+    @Test
+    void IMG08_aColourwayOfAProductOnSaleKeepsAtLeastThreeImages() {
+        var product = onSale(withImages(3));
+        var images = product.variant(WHITE).images();
+
+        assertThatThrownBy(() -> product.removeImage(WHITE, images.getFirst().id(), POLICY, LATER))
+                .isInstanceOfSatisfying(CatalogRuleViolationException.class, e -> {
+                    assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.NOT_ENOUGH_IMAGES);
+                    assertThat(e.arguments()).containsEntry("min", 3).containsEntry("current", 3);
+                });
+        assertThat(product.variant(WHITE).images()).isEqualTo(images);
+        assertThat(product.updatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void IMG08_aProductOnSaleMayGoDownToThreeImages() {
+        var product = onSale(withImages(4));
+        var last = product.variant(WHITE).images().getLast();
+
+        var removed = product.removeImage(WHITE, last.id(), POLICY, LATER);
+
+        assertThat(removed).isEqualTo(last);
+        assertThat(product.variant(WHITE).images()).hasSize(3).doesNotContain(last);
+        assertThat(product.updatedAt()).isEqualTo(LATER);
+    }
+
+    /** The floor holds only while on sale: a draft is still being put together. */
+    @Test
+    void IMG08_aDraftMayRemoveItsLastImage() {
+        var product = withImages(1);
+
+        product.removeImage(WHITE, product.variant(WHITE).images().getFirst().id(), POLICY, LATER);
+
+        assertThat(product.variant(WHITE).images()).isEmpty();
+    }
+
+    @Test
+    void IMG07_removingTheMainImageMakesTheHoverImageTheMainOne() {
+        var product = withImages(3);
+        var images = product.variant(WHITE).images();
+
+        product.removeImage(WHITE, images.getFirst().id(), POLICY, LATER);
+
+        assertThat(product.variant(WHITE).images()).containsExactly(images.get(1), images.get(2));
+    }
+
+    @Test
+    void IMG08_anImageThatIsNotInTheColourwayIsNotFound() {
+        var product = withImages(3);
+
+        assertThatThrownBy(() -> product.removeImage(WHITE, new ImageId(UUID.randomUUID()), POLICY, LATER))
+                .isInstanceOfSatisfying(
+                        CatalogItemNotFoundException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.IMAGE_NOT_FOUND));
+    }
+
+    private static Product withImages(int count) {
+        var product = withWhite("Giày chạy bộ Nhịp Run");
+        for (int i = 0; i < count; i++) {
+            product.addImage(WHITE, image(null), POLICY, NOW);
+        }
+        return product;
+    }
+
+    /** The same product as stored once published; publishing itself arrives in slice 2b-4. */
+    private static Product onSale(Product draft) {
+        return Product.restore(
+                draft.id(),
+                draft.details(),
+                ProductStatus.ACTIVE,
+                draft.createdAt(),
+                draft.updatedAt(),
+                draft.version(),
+                draft.variants());
     }
 
     private static void assertInvalidOrder(Product product, List<ImageId> order, String detail, ImageId named) {

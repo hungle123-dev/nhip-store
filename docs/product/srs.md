@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.9 | Dọn dẹp sau review: GEN-03 gồm cả tham số ngoài body; GEN-11 thêm test thứ tự kiểm tra | Xóa ảnh ở 2b-3c-2 |
+| Đang review | 0.10 | Slice 2b-3c-2: xóa ảnh (IMG-08, IMG-10 ✅); cả nhóm IMG xong | Tiếp theo: đăng bán, ngừng bán (2b-4) |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -191,9 +191,9 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | IMG-05 | Mỗi ảnh phải có văn bản thay thế (alt) 1–150 ký tự; bỏ trống thì hệ thống tự đặt `"<tên sản phẩm> – <tên màu>"`. | NFR-08 | `ProductImageRulesTest#IMG05_withoutAltTheImageIsDescribedAsProductAndColour`, `ProductImageRulesTest#IMG05_aDefaultAltNeverExceeds150Characters`, `ProductImageAdminControllerTest#IMG05_anAltLongerThan150CharactersIs400` | ✅ |
 | IMG-06 | Quản trị viên phải đổi được thứ tự ảnh của một phối màu bằng cách gửi danh sách ID theo thứ tự mới. **Nếu** danh sách thiếu, thừa hoặc trùng ID, **thì** hệ thống phải từ chối với 422 và giữ thứ tự cũ. | BR-63 | `ProductImageRulesTest#IMG06_theImagesTakeTheOrderGivenAndTheProductCountsAsChanged`, `ProductImageRulesTest#IMG06_aListMissingOneImageIsRefusedAndTheOrderStays`, `ProductImageRulesTest#IMG06_aListWithAnImageOfAnotherColourwayIsRefused`, `ProductImageRulesTest#IMG06_anImageNamedTwiceIsRefusedEvenWhenTheCountIsRight`, `ProductImageRulesTest#IMG06_theCurrentOrderAgainIsNotAChange`, `ProductImageAdminControllerTest#IMG06_anOrderThatIsNotAPermutationIs422WithItsCode`, `ProductImageApiIT#IMG06_aNewOrderIsSavedAndTheRolesFollowIt`, `ProductImageApiIT#IMG06_anOrderMissingAnImageIs422AndTheETagStays` | ✅ |
 | IMG-07 | Hệ thống phải coi ảnh thứ nhất là ảnh chính (thẻ sản phẩm, chia sẻ) và ảnh thứ hai là ảnh khi rê chuột. | BR-63, US-04 | `ImageRoleTest#IMG07_theFirstImageIsMainTheSecondHoverAndTheRestGallery`, `ReorderImagesServiceTest#IMG07_theImageMovedFirstBecomesTheMainOneAndTheOldMainTheHover`, `ProductImageApiIT#IMG06_aNewOrderIsSavedAndTheRolesFollowIt` | ✅ |
-| IMG-08 | **Nếu** việc xóa ảnh làm một phối màu của sản phẩm `ACTIVE` còn ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_ENOUGH_IMAGES`. | BR-63, Q-S1 | — | ⬜ 2b-3c-2 |
+| IMG-08 | **Nếu** việc xóa ảnh làm một phối màu của sản phẩm `ACTIVE` còn ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_ENOUGH_IMAGES`. | BR-63, Q-S1 | `ProductImageRulesTest#IMG08_aColourwayOfAProductOnSaleKeepsAtLeastThreeImages`, `ProductImageRulesTest#IMG08_aProductOnSaleMayGoDownToThreeImages`, `ProductImageRulesTest#IMG08_aDraftMayRemoveItsLastImage`, `ProductImageRulesTest#IMG08_anImageThatIsNotInTheColourwayIsNotFound`, `RemoveImageServiceTest#IMG08_removesTheImageAndAnnouncesItsFileWithoutDeletingIt`, `RemoveImageServiceTest#IMG08_aRefusedRemovalAnnouncesNothing`, `ImageFileCleanerTest#IMG08_deletesTheFileEveryTimeTheEventArrives`, `S3ImageStorageIT#IMG08_aDeletedFileIsGoneAndDeletingItAgainSucceeds`, `ProductImageApiIT#IMG08_aRemovedImageLeavesTheListAndThenTheBucket`, `ProductImageApiIT#IMG08_aColourwayOfAProductOnSaleKeepsItsThreeImagesAndFiles`, `CatalogPropertiesTest#IMG08_theMinimumToKeepComesFromConfiguration` | ✅ |
 | IMG-09 | Hệ thống phải trả URL ảnh gốc mà storefront dùng được trực tiếp; việc đổi sang WebP/AVIF và đổi kích thước là việc của storefront. | BR-63 | `ProductImageApiIT#IMG01_imagesGoLastAndTheStorefrontCanLoadTheOriginal` | ✅ |
-| IMG-10 | Thêm, xóa, đổi thứ tự ảnh phải tuân theo GEN-09 → GEN-11 (phiên bản của sản phẩm). | Kiến trúc §9 | Thêm ảnh: `AddImageServiceTest#IMG10_anOutdatedVersionStoresNothing`, `ProductImageAdminControllerTest#IMG10_withoutIfMatchIs428`, `ProductImageApiIT#IMG10_anUploadAgainstAnOutdatedETagIs412AndNothingIsStored`. Đổi thứ tự: `ReorderImagesServiceTest#IMG10_anOutdatedVersionChangesNothing`, `ProductImageAdminControllerTest#IMG10_aReorderWithoutIfMatchIs428`, `ProductImageApiIT#IMG10_aReorderAgainstAnOutdatedETagIs412`. Xóa: 2b-3c-2 | 🟡 2b-3c-2 |
+| IMG-10 | Thêm, xóa, đổi thứ tự ảnh phải tuân theo GEN-09 → GEN-11 (phiên bản của sản phẩm). | Kiến trúc §9 | Thêm ảnh: `AddImageServiceTest#IMG10_anOutdatedVersionStoresNothing`, `ProductImageAdminControllerTest#IMG10_withoutIfMatchIs428`, `ProductImageApiIT#IMG10_anUploadAgainstAnOutdatedETagIs412AndNothingIsStored`. Đổi thứ tự: `ReorderImagesServiceTest#IMG10_anOutdatedVersionChangesNothing`, `ProductImageAdminControllerTest#IMG10_aReorderWithoutIfMatchIs428`, `ProductImageApiIT#IMG10_aReorderAgainstAnOutdatedETagIs412`. Xóa: `RemoveImageServiceTest#IMG10_anOutdatedVersionChangesNothing`, `ProductImageAdminControllerTest#IMG10_aRemovalWithoutIfMatchIs428`, `ProductImageApiIT#IMG10_aRemovalAgainstAnOutdatedETagIs412AndKeepsTheFile` | ✅ |
 
 ---
 
@@ -348,7 +348,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Story | Yêu cầu SRS | Đã có test |
 |---|---|---|
-| US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 30 / 38 |
+| US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 34 / 38 |
 | US-23 | INV-01 → INV-10 | 0 / 10 |
 | US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 2 / 9 |
 | US-06 | PDP-01, PDP-02 | 0 / 2 |
@@ -360,6 +360,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.10 | Slice 2b-3c-2: IMG-08, IMG-10 ✅. ⚙3 ảnh tối thiểu thành cấu hình `shop.catalog.min-images-per-variant`, dùng lại cho CAT-20. File của ảnh bị xóa được xóa sau commit qua outbox của Spring Modulith (ADR-0004). Sửa số đếm US-22 (bản 0.8 quên tăng) | Hết nhóm IMG |
 | 0.9 | GEN-03 mở rộng: tham số query, path, multipart sai cũng trả `VALIDATION_FAILED` kèm danh sách trường (trước đó trả `BAD_REQUEST` không có danh sách). GEN-11 thêm test: request cũ trả 412 trước khi kiểm mã trùng | Review toàn bộ code tìm ra một loại lỗi mang hai mã |
 | 0.8 | Slice 2b-3c-1: IMG-06, IMG-07 ✅; IMG-10 thêm phần đổi thứ tự. Tách 2b-3c thành 2b-3c-1 (đổi thứ tự) và 2b-3c-2 (xóa) | Cả 2b-3c trong một PR ra khoảng 600 dòng |
 | 0.7 | Slice 2b-3b: IMG-01 → IMG-05, IMG-09 ✅; IMG-10 🟡 (thêm ảnh xong, còn xóa và đổi thứ tự ở 2b-3c) | Slice tải ảnh lên đã có test |

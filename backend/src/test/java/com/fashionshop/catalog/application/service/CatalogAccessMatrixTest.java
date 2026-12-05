@@ -11,6 +11,7 @@ import com.fashionshop.catalog.application.dto.AddVariantCommand;
 import com.fashionshop.catalog.application.dto.ChangeVariantPriceCommand;
 import com.fashionshop.catalog.application.dto.CreateProductCommand;
 import com.fashionshop.catalog.application.dto.ProductListQuery;
+import com.fashionshop.catalog.application.dto.RemoveImageCommand;
 import com.fashionshop.catalog.application.dto.RemoveSkuCommand;
 import com.fashionshop.catalog.application.dto.ReorderImagesCommand;
 import com.fashionshop.catalog.application.dto.UpdateProductDetailsCommand;
@@ -25,6 +26,7 @@ import com.fashionshop.catalog.application.port.driving.AddVariantUseCase;
 import com.fashionshop.catalog.application.port.driving.ChangeVariantPriceUseCase;
 import com.fashionshop.catalog.application.port.driving.CreateProductUseCase;
 import com.fashionshop.catalog.application.port.driving.ProductQueryUseCase;
+import com.fashionshop.catalog.application.port.driving.RemoveImageUseCase;
 import com.fashionshop.catalog.application.port.driving.RemoveSkuUseCase;
 import com.fashionshop.catalog.application.port.driving.ReorderImagesUseCase;
 import com.fashionshop.catalog.application.port.driving.UpdateProductDetailsUseCase;
@@ -166,7 +168,13 @@ class CatalogAccessMatrixTest {
                     "execute",
                     WRITE,
                     ctx -> ctx.getBean(ReorderImagesUseCase.class)
-                            .execute(new ReorderImagesCommand(PRODUCT, 0, "RN1024-WHT", List.of()))));
+                            .execute(new ReorderImagesCommand(PRODUCT, 0, "RN1024-WHT", List.of()))),
+            new Row(
+                    RemoveImageUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(RemoveImageUseCase.class)
+                            .execute(new RemoveImageCommand(PRODUCT, 0, "RN1024-WHT", UUID.randomUUID()))));
 
     @Autowired
     ApplicationContext context;
@@ -261,7 +269,8 @@ class CatalogAccessMatrixTest {
         AddSkuService.class,
         RemoveSkuService.class,
         AddImageService.class,
-        ReorderImagesService.class
+        ReorderImagesService.class,
+        RemoveImageService.class
     })
     static class Services {
 
