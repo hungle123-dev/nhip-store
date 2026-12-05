@@ -8,6 +8,7 @@ import static com.fashionshop.catalog.domain.CatalogFixtures.white;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fashionshop.catalog.domain.CatalogFixtures;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
 import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
@@ -215,16 +216,9 @@ class ProductImageRulesTest {
         return product;
     }
 
-    /** The same product as stored once published; publishing itself arrives in slice 2b-4. */
+    /** As stored once on sale, without the publishing rules (CAT-20) this test is not about. */
     private static Product onSale(Product draft) {
-        return Product.restore(
-                draft.id(),
-                draft.details(),
-                ProductStatus.ACTIVE,
-                draft.createdAt(),
-                draft.updatedAt(),
-                draft.version(),
-                draft.variants());
+        return CatalogFixtures.as(draft, ProductStatus.ACTIVE, NOW);
     }
 
     private static void assertInvalidOrder(Product product, List<ImageId> order, String detail, ImageId named) {

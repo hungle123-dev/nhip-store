@@ -48,6 +48,16 @@ class GlobalExceptionHandlerTest {
         assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("Size 42 vừa hết.");
     }
 
+    /** CAT-20 needs the details in the body; an argument named like a standard field must not replace it. */
+    @Test
+    void businessErrorCarriesItsArgumentsApartFromTheStandardFields() {
+        var result = mvc.get().uri("/api/v1/probe/sold-out").exchange();
+
+        assertThat(result).bodyJson().extractingPath("$.arguments.size").isEqualTo("42");
+        assertThat(result).bodyJson().extractingPath("$.arguments.status").isEqualTo("SOLD_OUT");
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(409);
+    }
+
     @Test
     void refusalByMethodSecurityIs403NotA500() {
         var result = mvc.get().uri("/api/v1/probe/method-security").exchange();
@@ -185,7 +195,7 @@ class GlobalExceptionHandlerTest {
 
     static final class SoldOutException extends DomainException {
         SoldOutException() {
-            super(ProbeError.OUT_OF_STOCK, "Size 42 vừa hết.", Map.of("size", "42"));
+            super(ProbeError.OUT_OF_STOCK, "Size 42 vừa hết.", Map.of("size", "42", "status", "SOLD_OUT"));
         }
     }
 

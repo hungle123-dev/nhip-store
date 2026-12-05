@@ -50,6 +50,7 @@ class ProductMapper {
                 new ProductId(e.getId()),
                 details,
                 e.getStatus(),
+                e.getFirstPublishedAt(),
                 e.getCreatedAt(),
                 e.getUpdatedAt(),
                 e.currentVersion(),
@@ -96,6 +97,7 @@ class ProductMapper {
         target.setMaxQuantityPerOrder(d.maxQuantityPerOrder());
         target.setExcludedFromPromotions(d.excludedFromPromotions());
         target.setStatus(product.status());
+        target.setFirstPublishedAt(product.firstPublishedAt().orElse(null));
         target.setCreatedAt(product.createdAt());
         target.setUpdatedAt(product.updatedAt());
         syncVariants(product.variants(), target.getVariants());

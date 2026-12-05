@@ -46,6 +46,9 @@ class ProductJpaEntity {
     @Enumerated(EnumType.STRING)
     private ProductStatus status;
 
+    @Nullable
+    private Instant firstPublishedAt;
+
     @Column(name = "max_qty_per_order")
     private int maxQuantityPerOrder;
 
@@ -152,6 +155,15 @@ class ProductJpaEntity {
 
     void setStatus(ProductStatus status) {
         this.status = status;
+    }
+
+    @Nullable
+    Instant getFirstPublishedAt() {
+        return firstPublishedAt;
+    }
+
+    void setFirstPublishedAt(@Nullable Instant firstPublishedAt) {
+        this.firstPublishedAt = firstPublishedAt;
     }
 
     int getMaxQuantityPerOrder() {

@@ -11,6 +11,7 @@ import com.fashionshop.catalog.application.dto.AddVariantCommand;
 import com.fashionshop.catalog.application.dto.ChangeVariantPriceCommand;
 import com.fashionshop.catalog.application.dto.CreateProductCommand;
 import com.fashionshop.catalog.application.dto.ProductListQuery;
+import com.fashionshop.catalog.application.dto.PublishProductCommand;
 import com.fashionshop.catalog.application.dto.RemoveImageCommand;
 import com.fashionshop.catalog.application.dto.RemoveSkuCommand;
 import com.fashionshop.catalog.application.dto.ReorderImagesCommand;
@@ -26,6 +27,7 @@ import com.fashionshop.catalog.application.port.driving.AddVariantUseCase;
 import com.fashionshop.catalog.application.port.driving.ChangeVariantPriceUseCase;
 import com.fashionshop.catalog.application.port.driving.CreateProductUseCase;
 import com.fashionshop.catalog.application.port.driving.ProductQueryUseCase;
+import com.fashionshop.catalog.application.port.driving.PublishProductUseCase;
 import com.fashionshop.catalog.application.port.driving.RemoveImageUseCase;
 import com.fashionshop.catalog.application.port.driving.RemoveSkuUseCase;
 import com.fashionshop.catalog.application.port.driving.ReorderImagesUseCase;
@@ -174,7 +176,12 @@ class CatalogAccessMatrixTest {
                     "execute",
                     WRITE,
                     ctx -> ctx.getBean(RemoveImageUseCase.class)
-                            .execute(new RemoveImageCommand(PRODUCT, 0, "RN1024-WHT", UUID.randomUUID()))));
+                            .execute(new RemoveImageCommand(PRODUCT, 0, "RN1024-WHT", UUID.randomUUID()))),
+            new Row(
+                    PublishProductUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(PublishProductUseCase.class).execute(new PublishProductCommand(PRODUCT, 0))));
 
     @Autowired
     ApplicationContext context;
@@ -270,7 +277,8 @@ class CatalogAccessMatrixTest {
         RemoveSkuService.class,
         AddImageService.class,
         ReorderImagesService.class,
-        RemoveImageService.class
+        RemoveImageService.class,
+        PublishProductService.class
     })
     static class Services {
 

@@ -40,11 +40,19 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /**
+     * The exception's {@code arguments} go out under one {@code arguments} member, so the client can show what
+     * exactly is wrong (CAT-20 lists every gap) without parsing the message. One member rather than one per
+     * argument: an argument called {@code status} must not clash with the standard field.
+     */
     @ExceptionHandler(DomainException.class)
     ProblemDetail handleDomain(DomainException ex) {
         var errorCode = ex.errorCode();
         var problem = ProblemDetail.forStatusAndDetail(statusOf(errorCode.category()), ex.getMessage());
         decorate(problem, errorCode.code());
+        if (!ex.arguments().isEmpty()) {
+            problem.setProperty("arguments", ex.arguments());
+        }
         log.warn("Business rule rejected request code={} message={}", errorCode.code(), ex.getMessage());
         return problem;
     }

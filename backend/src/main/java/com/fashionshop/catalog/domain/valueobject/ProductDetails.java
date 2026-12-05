@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
  * Everything about a product that is shared by all its colourways (ADR-0003). Text is trimmed here so the
  * same value always has one spelling; format limits (length, blank) are already checked by the web layer.
  *
- * @param description empty while drafting; required before publishing (slice 2b)
+ * @param description empty while drafting; required before publishing (CAT-20)
  * @param sport {@code null} when no sport applies, e.g. a bag
  * @param maxQuantityPerOrder the most of one size per cart line for this product (BR-10)
  * @param excludedFromPromotions vouchers do not apply, loyalty points still do (BR-06)

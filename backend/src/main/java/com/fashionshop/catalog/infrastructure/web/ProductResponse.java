@@ -11,7 +11,11 @@ import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** The admin view of a product. Its version is not in the body: it travels as the {@code ETag} header. */
+/**
+ * The admin view of a product. Its version is not in the body: it travels as the {@code ETag} header.
+ *
+ * @param firstPublishedAt when the product first went on sale (CAT-19); {@code null} for a draft
+ */
 record ProductResponse(
         String id,
         String slug,
@@ -23,6 +27,7 @@ record ProductResponse(
         ApiGender gender,
         @Nullable String sport,
         ApiProductStatus status,
+        @Nullable Instant firstPublishedAt,
         int maxQuantityPerOrder,
         boolean excludedFromPromotions,
         List<VariantResponse> variants,
@@ -41,6 +46,7 @@ record ProductResponse(
                 ApiGender.valueOf(p.gender()),
                 p.sport(),
                 ApiProductStatus.valueOf(p.status()),
+                p.firstPublishedAt(),
                 p.maxQuantityPerOrder(),
                 p.excludedFromPromotions(),
                 p.variants().stream().map(VariantResponse::of).toList(),

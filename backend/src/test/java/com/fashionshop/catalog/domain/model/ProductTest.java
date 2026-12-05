@@ -28,7 +28,6 @@ import com.fashionshop.catalog.domain.valueobject.VariantCode;
 import com.fashionshop.catalog.domain.valueobject.VariantPrice;
 import com.fashionshop.shared.domain.Money;
 import com.fashionshop.shared.domain.StaleVersionException;
-import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -93,9 +92,8 @@ class ProductTest {
     }
 
     @Test
-    void publishedProductKeepsItsSlugSoSharedLinksStillWork() throws Exception {
-        var product = draft();
-        setStatus(product, ProductStatus.ACTIVE); // publish arrives in slice 2b
+    void publishedProductKeepsItsSlugSoSharedLinksStillWork() {
+        var product = onSale(draft());
         var renamed = details("another-slug");
 
         assertThatThrownBy(() -> product.updateDetails(renamed, POLICY, NOW))
@@ -238,11 +236,11 @@ class ProductTest {
     }
 
     @Test
-    void publishedProductKeepsItsSizesBecauseStockAndOrdersPointAtThem() throws Exception {
-        var product = draft();
-        product.addVariant(variantId(), white("RN1024-WHT"), NOW);
-        product.addSku(WHITE, skuId(), size("42", 42), NOW);
-        setStatus(product, ProductStatus.ACTIVE);
+    void publishedProductKeepsItsSizesBecauseStockAndOrdersPointAtThem() {
+        var draft = draft();
+        draft.addVariant(variantId(), white("RN1024-WHT"), NOW);
+        draft.addSku(WHITE, skuId(), size("42", 42), NOW);
+        var product = onSale(draft);
 
         assertThatThrownBy(() -> product.removeSku(WHITE, "RN1024-WHT-42", NOW))
                 .isInstanceOfSatisfying(
@@ -302,10 +300,8 @@ class ProductTest {
                 d.excludedFromPromotions());
     }
 
-    /** Stand-in for publish/archive until slice 2b adds them; status has no setter on purpose. */
-    private static void setStatus(Product product, ProductStatus status) throws ReflectiveOperationException {
-        Field field = Product.class.getDeclaredField("status");
-        field.setAccessible(true);
-        field.set(product, status);
+    /** As stored once on sale, without the publishing rules (CAT-20) these tests are not about. */
+    private static Product onSale(Product draft) {
+        return CatalogFixtures.as(draft, ProductStatus.ACTIVE, NOW);
     }
 }

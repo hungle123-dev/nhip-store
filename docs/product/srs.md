@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.10 | Slice 2b-3c-2: xóa ảnh (IMG-08, IMG-10 ✅); cả nhóm IMG xong | Tiếp theo: đăng bán, ngừng bán (2b-4) |
+| Đang review | 0.11 | Slice 2b-4a: đăng bán (CAT-19, CAT-20 ✅; CAT-22 nửa đăng bán) | Tiếp theo: ngừng bán (2b-4b) |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -72,7 +72,7 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 
 | ID | Yêu cầu | Nguồn | Kiểm chứng | TT |
 |---|---|---|---|---|
-| GEN-01 | Hệ thống phải trả mọi lỗi theo RFC 9457 (Problem Details), gồm `type`, `title`, `status`, `code` (mã ổn định để client rẽ nhánh) và `traceId`. | Kiến trúc §8 | `GlobalExceptionHandlerTest` | ✅ |
+| GEN-01 | Hệ thống phải trả mọi lỗi theo RFC 9457 (Problem Details), gồm `type`, `title`, `status`, `code` (mã ổn định để client rẽ nhánh) và `traceId`. Lỗi nghiệp vụ có dữ liệu kèm theo thì thêm `arguments` (ví dụ các chỗ còn thiếu ở CAT-20). | Kiến trúc §8 | `GlobalExceptionHandlerTest`, `GlobalExceptionHandlerTest#businessErrorCarriesItsArgumentsApartFromTheStandardFields` | ✅ |
 | GEN-02 | **Nếu** xảy ra lỗi không lường trước, **thì** hệ thống phải trả 500 với `code` = `INTERNAL_ERROR` và không đưa stack trace hay thông điệp nội bộ ra ngoài. | NFR-06 | `GlobalExceptionHandlerTest#unexpectedErrorHidesInternals` | ✅ |
 | GEN-03 | **Nếu** body, tham số query, path hoặc phần multipart của request sai định dạng hoặc vi phạm ràng buộc, **thì** hệ thống phải trả 400 với `code` = `VALIDATION_FAILED` và liệt kê từng trường vi phạm theo tên client đã gửi. | Conventions §2.7 | `GlobalExceptionHandlerTest#invalidBodyListsFieldViolations`, `GlobalExceptionHandlerTest#GEN03_invalidRequestParameterListsItLikeABodyField`, `ProductImageAdminControllerTest#IMG05_anAltLongerThan150CharactersIs400` | ✅ |
 | GEN-04 | **Nếu** request tới `/api/v1/admin/**` không có thông tin đăng nhập hợp lệ, **thì** hệ thống phải trả 401. | BR-54 | `SecurityConfigTest`, `ProductAdminApiIT#anonymousCallerIs401` | ✅ |
@@ -157,10 +157,10 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | CAT-16 | **Nếu** sản phẩm, phối màu hoặc size trên URL không tồn tại (kể cả mã sai định dạng), **thì** hệ thống phải trả 404 với `PRODUCT_NOT_FOUND`, `VARIANT_NOT_FOUND` hoặc `SKU_NOT_FOUND`. | — | `ProductAdminControllerTest#unknownProductIs404`, `ProductAdminControllerTest#unknownColourwayIs404`, `AddSkuServiceTest#aColourwayCodeThatCannotExistIsNotFound`, `ProductTest#draftCanRemoveASize` | ✅ |
 | CAT-17 | **Khi** bất kỳ phần nào của sản phẩm thay đổi (kể cả chỉ giá một phối màu), hệ thống phải tăng phiên bản của sản phẩm. | Kiến trúc §9 | `ProductPersistenceAdapterIT#changingOnlyAPriceStillBumpsTheProductVersion` | ✅ |
 | CAT-18 | Quản trị viên phải xem được một sản phẩm ở mọi trạng thái, kèm phiên bản hiện tại. | US-22 | `ProductQueryServiceTest` | ✅ |
-| CAT-19 | **Khi** quản trị viên đăng bán một sản phẩm `DRAFT` hoặc `ARCHIVED`, hệ thống phải chuyển nó sang `ACTIVE` nếu đủ điều kiện ở CAT-20. | US-22 | — | ⬜ 2b-4 |
-| CAT-20 | **Nếu** sản phẩm được đăng bán mà chưa có phối màu nào, hoặc có phối màu chưa có size nào, hoặc có phối màu có ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_PUBLISHABLE` và liệt kê từng phối màu còn thiếu gì. | BR-63, Q-S1 | — | ⬜ 2b-4 |
-| CAT-21 | **Khi** quản trị viên ngừng bán một sản phẩm `ACTIVE`, hệ thống phải chuyển nó sang `ARCHIVED`. | US-22 | — | ⬜ 2b-4 |
-| CAT-22 | **Nếu** thao tác đăng bán hoặc ngừng bán không hợp với trạng thái hiện tại (đăng bán sản phẩm đã `ACTIVE`, ngừng bán sản phẩm `DRAFT`), **thì** hệ thống phải trả 422 `INVALID_STATUS_CHANGE` và không đổi gì. | US-22 | — | ⬜ 2b-4 |
+| CAT-19 | **Khi** quản trị viên đăng bán một sản phẩm `DRAFT` hoặc `ARCHIVED`, hệ thống phải chuyển nó sang `ACTIVE` nếu đủ điều kiện ở CAT-20. Lần đăng bán đầu tiên ghi lại thời điểm `firstPublishedAt`; đăng bán lại giữ nguyên thời điểm đó. | US-22 | `ProductPublishRulesTest#CAT19_aCompleteDraftGoesOnSaleAndRecordsWhen`, `ProductPublishRulesTest#CAT19_anArchivedProductComesBackWithItsFirstPublishingTime`, `ProductPublishApiIT#CAT19_aCompleteProductGoesOnSaleWithANewETag`, `ProductPublishApiIT#CAT19_publishingNeedsTheCurrentETag` | ✅ |
+| CAT-20 | **Nếu** sản phẩm được đăng bán mà chưa có mô tả, chưa có phối màu nào, hoặc có phối màu chưa có size nào, hoặc có phối màu có ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_PUBLISHABLE` và liệt kê sản phẩm và từng phối màu còn thiếu gì. | BR-63, Q-S1, PDP-01 | `ProductPublishRulesTest`, `ProductPublishApiIT#CAT20_anIncompleteProductIs422ListingEachGapAndStaysADraft` | ✅ |
+| CAT-21 | **Khi** quản trị viên ngừng bán một sản phẩm `ACTIVE`, hệ thống phải chuyển nó sang `ARCHIVED`. | US-22 | — | ⬜ 2b-4b |
+| CAT-22 | **Nếu** thao tác đăng bán hoặc ngừng bán không hợp với trạng thái hiện tại (đăng bán sản phẩm đã `ACTIVE`, ngừng bán sản phẩm `DRAFT`), **thì** hệ thống phải trả 422 `INVALID_STATUS_CHANGE` và không đổi gì. | US-22 | `ProductStatusTransitionTest`, `ProductPublishApiIT#CAT22_publishingAProductAlreadyOnSaleIs422` (đăng bán; ngừng bán ở 2b-4b) | 🟡 2b-4b |
 | ~~CAT-23~~ | ~~Báo cho các phần đọc dữ liệu khi trạng thái hoặc giá đổi.~~ **Bỏ ở v0.2:** đây là cách làm (event), không kiểm chứng được từ bên ngoài. Kết quả khách thấy được nằm ở BRW-11. | — | — | — |
 | CAT-24 | Quản trị viên phải xem được danh sách sản phẩm ở mọi trạng thái, phân trang theo GEN-07, sắp theo lần sửa gần nhất trước (cùng thời điểm thì theo ID, để thứ tự là duy nhất). Mỗi dòng có ID, slug, tên, trạng thái, danh mục, số phối màu, số size, thời điểm sửa và phiên bản. | US-22 | `ProductListQueriesIT#CAT24_pagesNeverRepeatOrSkipRowsEvenWhenTimesTie`, `ProductListQueriesIT#CAT24_eachRowCountsItsColourwaysAndSizes`, `ProductAdminControllerTest#CAT24_listAnswersAPageOfRows` | ✅ |
 | CAT-25 | **Nếu** GTIN đã có ở bất kỳ size nào của bất kỳ sản phẩm nào, **thì** hệ thống phải từ chối với 409 `GTIN_TAKEN`. | ADR-0003 | `AddSkuServiceTest#aBarcodeAlreadyOnAnotherSizeIsRefused`, `ProductTest#gtinIsUniqueAcrossTheProductsSizes` | ✅ |
@@ -348,7 +348,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Story | Yêu cầu SRS | Đã có test |
 |---|---|---|
-| US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 34 / 38 |
+| US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 36 / 38 |
 | US-23 | INV-01 → INV-10 | 0 / 10 |
 | US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 2 / 9 |
 | US-06 | PDP-01, PDP-02 | 0 / 2 |
@@ -360,6 +360,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.11 | Slice 2b-4a: CAT-19, CAT-20 ✅, CAT-22 🟡 (còn nửa ngừng bán). CAT-20 thêm điều kiện có mô tả (PDP-01 hiển thị mô tả; javadoc và migration đã ghi luật này nhưng SRS thiếu). CAT-19 ghi thời điểm đăng bán lần đầu cho BRW-07. GEN-01 thêm `arguments` | Client cần biết thiếu gì mà không phải đọc thông điệp |
 | 0.10 | Slice 2b-3c-2: IMG-08, IMG-10 ✅. ⚙3 ảnh tối thiểu thành cấu hình `shop.catalog.min-images-per-variant`, dùng lại cho CAT-20. File của ảnh bị xóa được xóa sau commit qua outbox của Spring Modulith (ADR-0004). Sửa số đếm US-22 (bản 0.8 quên tăng) | Hết nhóm IMG |
 | 0.9 | GEN-03 mở rộng: tham số query, path, multipart sai cũng trả `VALIDATION_FAILED` kèm danh sách trường (trước đó trả `BAD_REQUEST` không có danh sách). GEN-11 thêm test: request cũ trả 412 trước khi kiểm mã trùng | Review toàn bộ code tìm ra một loại lỗi mang hai mã |
 | 0.8 | Slice 2b-3c-1: IMG-06, IMG-07 ✅; IMG-10 thêm phần đổi thứ tự. Tách 2b-3c thành 2b-3c-1 (đổi thứ tự) và 2b-3c-2 (xóa) | Cả 2b-3c trong một PR ra khoảng 600 dòng |

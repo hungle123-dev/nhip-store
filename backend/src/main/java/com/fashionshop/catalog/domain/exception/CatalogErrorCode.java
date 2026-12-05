@@ -25,7 +25,9 @@ public enum CatalogErrorCode implements ErrorCode {
     UNSUPPORTED_IMAGE(ErrorCategory.UNSUPPORTED_CONTENT),
     TOO_MANY_IMAGES(ErrorCategory.RULE_VIOLATION),
     INVALID_IMAGE_ORDER(ErrorCategory.RULE_VIOLATION),
-    NOT_ENOUGH_IMAGES(ErrorCategory.RULE_VIOLATION);
+    NOT_ENOUGH_IMAGES(ErrorCategory.RULE_VIOLATION),
+    NOT_PUBLISHABLE(ErrorCategory.RULE_VIOLATION),
+    INVALID_STATUS_CHANGE(ErrorCategory.RULE_VIOLATION);
 
     private final ErrorCategory category;
 

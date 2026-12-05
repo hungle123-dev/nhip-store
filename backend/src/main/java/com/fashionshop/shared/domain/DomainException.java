@@ -6,7 +6,8 @@ import java.util.Map;
  * Base class for every business rule violation (docs/engineering/coding-conventions.md 2.6).
  *
  * <p>Subclasses name what went wrong ({@code OutOfStockException}) and carry an {@link ErrorCode}.
- * {@code arguments} are safe, non-personal values that help build the user-facing message.
+ * {@code arguments} are safe, non-personal values that help build the user-facing message. They are sent to
+ * the client as they are, so keep them to strings, numbers and lists or maps of those.
  */
 public abstract class DomainException extends RuntimeException {
 
