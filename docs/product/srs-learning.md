@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.4 | [SRS](srs.md) v0.7 |
+| Đang review | 0.5 | [SRS](srs.md) v0.8 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -663,11 +663,18 @@ Cả hai cùng thấy 7 ảnh. Optimistic lock trên phiên bản sản phẩm (
 Trình đọc màn hình dùng alt để đọc cho người khiếm thị (NFR-08). Alt cũng giúp tìm kiếm ảnh. Alt mặc định "tên – màu" tốt hơn alt rỗng.
 </details>
 
-### IMG-06 · Đổi thứ tự ảnh ⬜ 2b-3c
+### IMG-06 · Đổi thứ tự ảnh ✅
 - **Bài:** G4.01 §3, §4; G5.01 §5.4
-- **Học được:** thiết kế thao tác "đặt lại cả thứ tự" idempotent, kiểm danh sách đầu vào là một hoán vị đúng.
-- **Bẫy:** API "chuyển ảnh X lên một bậc". Gửi lại là chuyển thêm một bậc nữa.
-- **Kiểm chứng:** viết ở slice 2b-3c. Bảng đã sẵn sàng: `ux_product_images_variant_position` là `DEFERRABLE INITIALLY DEFERRED`, vì đổi chỗ hai ảnh là cập nhật từng dòng một, giữa chừng hai dòng trùng vị trí.
+- **Học được:**
+  - thiết kế thao tác "đặt lại cả thứ tự" idempotent: `PUT …/images/order` nhận cả danh sách ID;
+  - kiểm danh sách đầu vào là một hoán vị, và báo riêng ID thiếu, ID lạ, ID trùng để admin biết sửa gì;
+  - gửi lại đúng thứ tự hiện tại không phải là một thay đổi: sản phẩm không đổi `updatedAt`, Hibernate không thấy gì bẩn, ETag giữ nguyên.
+- **Bẫy:**
+  - API "chuyển ảnh X lên một bậc". Gửi lại là chuyển thêm một bậc nữa;
+  - chỉ so số phần tử: `[C, A, C]` có đủ 3 phần tử nhưng thiếu B. Test trùng ID kiểm cả mục `duplicates` trong lỗi, nếu không nó vẫn xanh nhờ mục `missing`;
+  - ràng buộc duy nhất (variant, vị trí) kiểm ngay từng dòng: đổi chỗ hai ảnh là hai câu `UPDATE`, và giữa chừng hai dòng trùng vị trí. Bảng đặt ràng buộc `DEFERRABLE INITIALLY DEFERRED` từ 2b-3b; `ProductImageApiIT#IMG06_aNewOrderIsSavedAndTheRolesFollowIt` chạy qua database thật nên sẽ đỏ nếu ai bỏ dòng đó.
+- **Làm khác bài:** G4.01 §3.1 khuyên lồng tối đa một cấp. URL ở đây lồng `products/{id}/variants/{code}/images`, vì mã phối màu chỉ duy nhất trong một sản phẩm, và giữ giống endpoint `skus` đã có.
+- **Kiểm chứng:** `ProductImageRulesTest#IMG06_theImagesTakeTheOrderGivenAndTheProductCountsAsChanged`, `ProductImageRulesTest#IMG06_aListMissingOneImageIsRefusedAndTheOrderStays`, `ProductImageRulesTest#IMG06_aListWithAnImageOfAnotherColourwayIsRefused`, `ProductImageRulesTest#IMG06_anImageNamedTwiceIsRefusedEvenWhenTheCountIsRight`, `ProductImageRulesTest#IMG06_theCurrentOrderAgainIsNotAChange`, `ProductImageAdminControllerTest#IMG06_anOrderThatIsNotAPermutationIs422WithItsCode`, `ProductImageApiIT#IMG06_aNewOrderIsSavedAndTheRolesFollowIt`, `ProductImageApiIT#IMG06_theCurrentOrderAgainKeepsTheETag`, `ProductImageApiIT#IMG06_anOrderMissingAnImageIs422AndTheETagStays`
 
 <details><summary>Vì sao gửi cả danh sách ID mà không gửi "ảnh X sang vị trí 3"?</summary>
 
@@ -678,21 +685,22 @@ Danh sách đầy đủ là idempotent: gửi hai lần ra cùng kết quả. L�
 Cùng số phần tử, không trùng, và tập ID bằng tập ID hiện có. Ba trường hợp biên cần test: thiếu, thừa, trùng.
 </details>
 
-### IMG-07 · Ảnh chính và ảnh rê chuột ⬜ 2b-3c
+### IMG-07 · Ảnh chính và ảnh rê chuột ✅
 - **Bài:** G0.17 §5 (mỗi sự thật một chỗ)
-- **Học được:** suy vai trò của ảnh từ vị trí thay vì lưu thêm cờ.
-- **Kiểm chứng:** viết ở slice 2b-3c.
+- **Học được:** suy vai trò của ảnh từ vị trí thay vì lưu thêm cờ. `ImageRole.at(position)` ra `MAIN`, `HOVER`, `GALLERY`; API trả `role` cho từng ảnh để client không phải tự nhớ quy ước "ảnh đầu là ảnh chính". Trường này chỉ để đọc: muốn đổi ảnh chính thì đổi thứ tự (IMG-06).
+- **Bẫy:** cho client gửi `role` khi sửa. Khi đó có hai cách nói cùng một điều, và chúng có thể mâu thuẫn.
+- **Kiểm chứng:** `ImageRoleTest#IMG07_theFirstImageIsMainTheSecondHoverAndTheRestGallery`, `ReorderImagesServiceTest#IMG07_theImageMovedFirstBecomesTheMainOneAndTheOldMainTheHover`, `ProductImageApiIT#IMG06_aNewOrderIsSavedAndTheRolesFollowIt`
 
 <details><summary>Vì sao không lưu cờ <code>is_primary</code>?</summary>
 
 Cờ và thứ tự có thể lệch nhau (hai ảnh cùng là chính, hoặc không ảnh nào). Suy từ vị trí thì không thể lệch.
 </details>
 
-### IMG-08 · Không xóa ảnh xuống dưới 3 khi đang bán ⬜ 2b-3c
+### IMG-08 · Không xóa ảnh xuống dưới 3 khi đang bán ⬜ 2b-3c-2
 - **Bài:** G3.09 §4.1; G0.03 §6
 - **Học được:** giữ bất biến của trạng thái `ACTIVE` sau mọi thao tác, không chỉ lúc đăng bán.
 - **Bẫy:** chỉ kiểm điều kiện lúc đăng bán, rồi cho xóa ảnh tùy ý sau đó.
-- **Kiểm chứng:** viết ở slice 2b-3c.
+- **Kiểm chứng:** viết ở slice 2b-3c-2.
 
 <details><summary>Vì sao luật này cùng gốc với CAT-20?</summary>
 
@@ -710,11 +718,11 @@ CAT-20 kiểm lúc bước vào `ACTIVE`; IMG-08 giữ điều đó trong suốt
 Mỗi thiết kế giao diện mới cần một kích thước mới. Đổi kích thước lúc phục vụ (có cache) linh hoạt hơn và không phải xử lý lại toàn bộ ảnh cũ.
 </details>
 
-### IMG-10 · Ảnh cũng theo phiên bản sản phẩm 🟡 2b-3c
+### IMG-10 · Ảnh cũng theo phiên bản sản phẩm 🟡 2b-3c-2
 - **Bài:** G4.07 §5.6; G3.09 §6.2
 - **Học được:** áp lại cơ chế ETag/If-Match cho tài nguyên con.
 - **Bẫy:** kiểm phiên bản sau khi đã lưu file: request cũ bị 412 nhưng file vẫn nằm trong bucket. Kiểm trước, lưu sau.
-- **Kiểm chứng:** thêm ảnh: `AddImageServiceTest#IMG10_anOutdatedVersionStoresNothing`, `ProductImageAdminControllerTest#IMG10_withoutIfMatchIs428`, `ProductImageApiIT#IMG10_anUploadAgainstAnOutdatedETagIs412AndNothingIsStored`. Xóa và đổi thứ tự: slice 2b-3c.
+- **Kiểm chứng:** thêm ảnh: `AddImageServiceTest#IMG10_anOutdatedVersionStoresNothing`, `ProductImageAdminControllerTest#IMG10_withoutIfMatchIs428`, `ProductImageApiIT#IMG10_anUploadAgainstAnOutdatedETagIs412AndNothingIsStored`. Đổi thứ tự: `ReorderImagesServiceTest#IMG10_anOutdatedVersionChangesNothing`, `ProductImageAdminControllerTest#IMG10_aReorderWithoutIfMatchIs428`, `ProductImageApiIT#IMG10_aReorderAgainstAnOutdatedETagIs412`. Xóa: slice 2b-3c-2.
 
 <details><summary>Ảnh là file, sao phải tăng phiên bản sản phẩm?</summary>
 
@@ -1181,6 +1189,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.5 | Slice 2b-3c-1: hoàn tất thẻ IMG-06, IMG-07 (bẫy: chỉ đếm phần tử thì `[C, A, C]` lọt; gửi lại cùng thứ tự không được tăng phiên bản); IMG-10 thêm phần đổi thứ tự; IMG-08 dời sang 2b-3c-2 | Thẻ phải khớp với code đã viết |
 | 0.4 | Slice 2b-3a và 2b-3b: hoàn tất thẻ IMG-01 → IMG-05, IMG-09 (test thật, bẫy rút ra khi làm: MinIO ngừng phát hành image, Tomcat cắt kết nối sau 413, WebP và WAV cùng `RIFF`); IMG-10 làm một nửa; IMG-06 → IMG-08 dời sang 2b-3c | Thẻ phải khớp với code đã viết |
 | 0.3 | Slice 2b-2: viết lại thẻ CAT-24 với số đo `EXPLAIN ANALYZE`; thêm thẻ CAT-28, CAT-29 | SRS v0.5 tách hai yêu cầu mới |
 | 0.2 | Slice 2b-1: hoàn tất thẻ CAT-26, CAT-27, GEN-08 (test thật, bẫy và câu hỏi rút ra khi làm); ghi slice con 2b-1 → 2b-4 vào tiêu đề thẻ | Thẻ phải khớp với code đã viết |

@@ -4,6 +4,7 @@ import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
 import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
 import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.valueobject.ImageId;
 import com.fashionshop.catalog.domain.valueobject.NewImage;
 import com.fashionshop.catalog.domain.valueobject.NewVariant;
 import com.fashionshop.catalog.domain.valueobject.SkuSpec;
@@ -14,9 +15,12 @@ import com.fashionshop.shared.domain.SkuId;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * A colourway of a product: its own code, price, sizes and images (ADR-0003). Part of the
@@ -176,6 +180,43 @@ public final class Variant {
         images.add(added);
         this.updatedAt = now;
         return added;
+    }
+
+    /**
+     * IMG-06: puts the images in the order given. The list must name every image of this colourway exactly
+     * once; otherwise nothing moves, and the error says which IDs are missing, unknown or repeated.
+     *
+     * @return whether the order changed; sending the current order again changes nothing
+     */
+    boolean reorderImages(List<ImageId> order, Instant now) {
+        var current = images.stream().map(ProductImage::id).toList();
+        if (order.equals(current)) {
+            return false;
+        }
+        var seen = new HashSet<ImageId>();
+        var duplicates = order.stream().filter(id -> !seen.add(id)).distinct().toList();
+        var unknown =
+                order.stream().filter(id -> !current.contains(id)).distinct().toList();
+        var missing = current.stream().filter(id -> !seen.contains(id)).toList();
+        if (!duplicates.isEmpty() || !unknown.isEmpty() || !missing.isEmpty()) {
+            throw new CatalogRuleViolationException(
+                    CatalogErrorCode.INVALID_IMAGE_ORDER,
+                    "Thứ tự mới phải gồm mỗi ảnh của phối màu " + code + " đúng một lần.",
+                    Map.of(
+                            "variant", code.value(),
+                            "missing", values(missing),
+                            "unknown", values(unknown),
+                            "duplicates", values(duplicates)));
+        }
+        var byId = images.stream().collect(Collectors.toMap(ProductImage::id, Function.identity()));
+        images.clear();
+        order.forEach(id -> images.add(byId.get(id)));
+        this.updatedAt = now;
+        return true;
+    }
+
+    private static List<String> values(List<ImageId> ids) {
+        return ids.stream().map(id -> id.value().toString()).toList();
     }
 
     private Optional<Sku> findSku(String skuCode) {

@@ -1,6 +1,7 @@
 package com.fashionshop.catalog.application.dto;
 
 import com.fashionshop.catalog.domain.model.Category;
+import com.fashionshop.catalog.domain.model.ImageRole;
 import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.catalog.domain.model.ProductImage;
 import com.fashionshop.catalog.domain.model.Sku;
@@ -10,6 +11,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -84,16 +86,25 @@ public record ProductView(
                     v.colorFamily().name(),
                     PriceView.of(v.price(), now),
                     v.skus().stream().map(SkuView::of).toList(),
-                    v.images().stream()
-                            .map(image -> ImageView.of(image, imageUrl))
-                            .toList());
+                    images(v.images(), imageUrl));
+        }
+
+        private static List<ImageView> images(List<ProductImage> images, UnaryOperator<String> imageUrl) {
+            return IntStream.range(0, images.size())
+                    .mapToObj(position -> ImageView.of(images.get(position), position, imageUrl))
+                    .toList();
         }
     }
 
-    public record ImageView(UUID id, String url, String alt) {
+    /** @param role {@link ImageRole} name, worked out from the image's position (IMG-07) */
+    public record ImageView(UUID id, String url, String alt, String role) {
 
-        static ImageView of(ProductImage image, UnaryOperator<String> imageUrl) {
-            return new ImageView(image.id().value(), imageUrl.apply(image.storageKey()), image.alt());
+        static ImageView of(ProductImage image, int position, UnaryOperator<String> imageUrl) {
+            return new ImageView(
+                    image.id().value(),
+                    imageUrl.apply(image.storageKey()),
+                    image.alt(),
+                    ImageRole.at(position).name());
         }
     }
 

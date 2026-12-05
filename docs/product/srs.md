@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.7 | Slice 2b-3b: tải ảnh lên (IMG-01 → IMG-05, IMG-09 ✅; IMG-10 một nửa) | Thêm ảnh xong; đổi thứ tự và xóa ở 2b-3c |
+| Đang review | 0.8 | Slice 2b-3c-1: đổi thứ tự ảnh (IMG-06, IMG-07 ✅; IMG-10 còn phần xóa) | Đổi thứ tự xong; xóa ảnh ở 2b-3c-2 |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -189,11 +189,11 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | IMG-03 | **Nếu** nội dung file không phải JPEG, PNG hoặc WebP (kiểm tra bằng nội dung file, không tin phần mở rộng hay `Content-Type`), **thì** hệ thống phải từ chối với 415 `UNSUPPORTED_IMAGE`. | BR-63, NFR-06 | `ImageTypeTest`, `AddImageServiceTest#IMG03_aFileThatIsNotAnImageIsRefusedBeforeAnythingIsStored`, `ProductImageAdminControllerTest#IMG03_contentThatIsNotAnImageIs415WithItsCode`, `ProductImageApiIT#IMG03_aPageDisguisedAsAPngIs415AndNothingIsStored` | ✅ |
 | IMG-04 | **Nếu** phối màu đã có ⚙8 ảnh, **thì** hệ thống phải từ chối ảnh mới với 422 `TOO_MANY_IMAGES`. | BR-63 | `ProductImageRulesTest#IMG04_aColourwayTakesAtMostEightImages`, `AddImageServiceTest#IMG04_aFullColourwayStoresNothing`, `CatalogPropertiesTest#IMG04_anImageCapBelowThePublishingMinimumStopsStartup` | ✅ |
 | IMG-05 | Mỗi ảnh phải có văn bản thay thế (alt) 1–150 ký tự; bỏ trống thì hệ thống tự đặt `"<tên sản phẩm> – <tên màu>"`. | NFR-08 | `ProductImageRulesTest#IMG05_withoutAltTheImageIsDescribedAsProductAndColour`, `ProductImageRulesTest#IMG05_aDefaultAltNeverExceeds150Characters`, `ProductImageAdminControllerTest#IMG05_anAltLongerThan150CharactersIs400` | ✅ |
-| IMG-06 | Quản trị viên phải đổi được thứ tự ảnh của một phối màu bằng cách gửi danh sách ID theo thứ tự mới. **Nếu** danh sách thiếu, thừa hoặc trùng ID, **thì** hệ thống phải từ chối với 422 và giữ thứ tự cũ. | BR-63 | — | ⬜ 2b-3c |
-| IMG-07 | Hệ thống phải coi ảnh thứ nhất là ảnh chính (thẻ sản phẩm, chia sẻ) và ảnh thứ hai là ảnh khi rê chuột. | BR-63, US-04 | — | ⬜ 2b-3c |
-| IMG-08 | **Nếu** việc xóa ảnh làm một phối màu của sản phẩm `ACTIVE` còn ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_ENOUGH_IMAGES`. | BR-63, Q-S1 | — | ⬜ 2b-3c |
+| IMG-06 | Quản trị viên phải đổi được thứ tự ảnh của một phối màu bằng cách gửi danh sách ID theo thứ tự mới. **Nếu** danh sách thiếu, thừa hoặc trùng ID, **thì** hệ thống phải từ chối với 422 và giữ thứ tự cũ. | BR-63 | `ProductImageRulesTest#IMG06_theImagesTakeTheOrderGivenAndTheProductCountsAsChanged`, `ProductImageRulesTest#IMG06_aListMissingOneImageIsRefusedAndTheOrderStays`, `ProductImageRulesTest#IMG06_aListWithAnImageOfAnotherColourwayIsRefused`, `ProductImageRulesTest#IMG06_anImageNamedTwiceIsRefusedEvenWhenTheCountIsRight`, `ProductImageRulesTest#IMG06_theCurrentOrderAgainIsNotAChange`, `ProductImageAdminControllerTest#IMG06_anOrderThatIsNotAPermutationIs422WithItsCode`, `ProductImageApiIT#IMG06_aNewOrderIsSavedAndTheRolesFollowIt`, `ProductImageApiIT#IMG06_anOrderMissingAnImageIs422AndTheETagStays` | ✅ |
+| IMG-07 | Hệ thống phải coi ảnh thứ nhất là ảnh chính (thẻ sản phẩm, chia sẻ) và ảnh thứ hai là ảnh khi rê chuột. | BR-63, US-04 | `ImageRoleTest#IMG07_theFirstImageIsMainTheSecondHoverAndTheRestGallery`, `ReorderImagesServiceTest#IMG07_theImageMovedFirstBecomesTheMainOneAndTheOldMainTheHover`, `ProductImageApiIT#IMG06_aNewOrderIsSavedAndTheRolesFollowIt` | ✅ |
+| IMG-08 | **Nếu** việc xóa ảnh làm một phối màu của sản phẩm `ACTIVE` còn ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_ENOUGH_IMAGES`. | BR-63, Q-S1 | — | ⬜ 2b-3c-2 |
 | IMG-09 | Hệ thống phải trả URL ảnh gốc mà storefront dùng được trực tiếp; việc đổi sang WebP/AVIF và đổi kích thước là việc của storefront. | BR-63 | `ProductImageApiIT#IMG01_imagesGoLastAndTheStorefrontCanLoadTheOriginal` | ✅ |
-| IMG-10 | Thêm, xóa, đổi thứ tự ảnh phải tuân theo GEN-09 → GEN-11 (phiên bản của sản phẩm). | Kiến trúc §9 | Thêm ảnh: `AddImageServiceTest#IMG10_anOutdatedVersionStoresNothing`, `ProductImageAdminControllerTest#IMG10_withoutIfMatchIs428`, `ProductImageApiIT#IMG10_anUploadAgainstAnOutdatedETagIs412AndNothingIsStored`. Xóa, đổi thứ tự: 2b-3c | 🟡 2b-3c |
+| IMG-10 | Thêm, xóa, đổi thứ tự ảnh phải tuân theo GEN-09 → GEN-11 (phiên bản của sản phẩm). | Kiến trúc §9 | Thêm ảnh: `AddImageServiceTest#IMG10_anOutdatedVersionStoresNothing`, `ProductImageAdminControllerTest#IMG10_withoutIfMatchIs428`, `ProductImageApiIT#IMG10_anUploadAgainstAnOutdatedETagIs412AndNothingIsStored`. Đổi thứ tự: `ReorderImagesServiceTest#IMG10_anOutdatedVersionChangesNothing`, `ProductImageAdminControllerTest#IMG10_aReorderWithoutIfMatchIs428`, `ProductImageApiIT#IMG10_aReorderAgainstAnOutdatedETagIs412`. Xóa: 2b-3c-2 | 🟡 2b-3c-2 |
 
 ---
 
@@ -312,7 +312,8 @@ Những chỗ PRD chưa nói đủ để viết yêu cầu. Mỗi câu có **đ�
 | 2b-2 | Danh sách sản phẩm cho quản trị | CAT-24, CAT-28, CAT-29 |
 | 2b-3a | ADR-0012 nơi lưu ảnh; adapter lưu trữ theo API S3 | (chuẩn bị cho IMG-01, IMG-09) |
 | 2b-3b | Tải ảnh lên | IMG-01 → IMG-05, IMG-09, IMG-10 (thêm ảnh) |
-| 2b-3c | Đổi thứ tự, xóa ảnh; ảnh chính và ảnh rê chuột | IMG-06 → IMG-08, IMG-10 (xóa, đổi thứ tự) |
+| 2b-3c-1 | Đổi thứ tự ảnh; ảnh chính và ảnh rê chuột | IMG-06, IMG-07, IMG-10 (đổi thứ tự) |
+| 2b-3c-2 | Xóa ảnh, giữ ít nhất ⚙3 ảnh khi đang bán | IMG-08, IMG-10 (xóa) |
 | 2b-4 | Đăng bán, ngừng bán (cần ảnh để kiểm điều kiện của CAT-20) | CAT-19 → CAT-22 |
 | 3 | Tồn kho quản trị: nhập, điều chỉnh, nhật ký, cảnh báo sắp hết | INV-01 → INV-10 |
 | 4 | Tình trạng size cho khách | INV-11, INV-12 |
@@ -359,6 +360,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.8 | Slice 2b-3c-1: IMG-06, IMG-07 ✅; IMG-10 thêm phần đổi thứ tự. Tách 2b-3c thành 2b-3c-1 (đổi thứ tự) và 2b-3c-2 (xóa) | Cả 2b-3c trong một PR ra khoảng 600 dòng |
 | 0.7 | Slice 2b-3b: IMG-01 → IMG-05, IMG-09 ✅; IMG-10 🟡 (thêm ảnh xong, còn xóa và đổi thứ tự ở 2b-3c) | Slice tải ảnh lên đã có test |
 | 0.6 | Tách slice 2b-3 thành 2b-3a (ADR-0012 và adapter lưu trữ), 2b-3b (tải ảnh lên), 2b-3c (đổi thứ tự, xóa); IMG-01 → IMG-05, IMG-09, IMG-10 chuyển 🟡 | Làm cả 10 ID trong một PR ra khoảng 850 dòng code chính |
 | 0.5 | Viết lại CAT-24 (thứ tự, nội dung mỗi dòng); tách hai yêu cầu mới CAT-28 (lọc theo nhiều trạng thái) và CAT-29 (tìm theo tên hoặc slug, không phân biệt hoa thường và dấu); thêm ví dụ. Slice 2b-2: CAT-24, CAT-28, CAT-29 ✅ | Câu cũ chưa đủ để viết test; gộp ba ý vào một câu thì không đơn nhất (G2.04) |

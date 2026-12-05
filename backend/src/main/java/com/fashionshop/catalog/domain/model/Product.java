@@ -6,6 +6,7 @@ import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
 import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
 import com.fashionshop.catalog.domain.valueobject.CatalogPolicy;
 import com.fashionshop.catalog.domain.valueobject.CategoryId;
+import com.fashionshop.catalog.domain.valueobject.ImageId;
 import com.fashionshop.catalog.domain.valueobject.NewImage;
 import com.fashionshop.catalog.domain.valueobject.NewVariant;
 import com.fashionshop.catalog.domain.valueobject.ProductDetails;
@@ -143,6 +144,16 @@ public final class Product {
         var added = variant.addImage(image, alt, policy.maxImagesPerVariant(), now);
         touch(now);
         return added;
+    }
+
+    /**
+     * IMG-06, IMG-07: the first image becomes the main one, the second the hover one. Sending the current
+     * order again is not a change, so the version stays where it is (PUT is idempotent, lesson G4.01 4).
+     */
+    public void reorderImages(VariantCode code, List<ImageId> order, Instant now) {
+        if (variant(code).reorderImages(order, now)) {
+            touch(now);
+        }
     }
 
     /**
