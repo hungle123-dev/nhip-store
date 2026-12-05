@@ -1,5 +1,6 @@
 /**
- * Catalog: categories, products, colourways (variants) and sizes (SKUs) (ADR-0003, ADR-0008).
+ * Catalog: categories, products, colourways (variants), sizes (SKUs) and colourway photos (ADR-0003, ADR-0008,
+ * ADR-0012).
  *
  * <p>Owns the {@code catalog} schema. Other modules refer to a size by {@code SkuId} only, never by
  * object or foreign key (ADR-0001).

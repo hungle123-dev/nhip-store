@@ -25,10 +25,10 @@ class RemoveSkuService implements RemoveSkuUseCase {
 
     @Override
     public ProductView execute(RemoveSkuCommand command) {
+        var code = ProductEditor.existingVariant(command.code());
         return editor.edit(
                 command.productId(),
                 command.expectedVersion(),
-                product -> product.removeSku(
-                        ProductEditor.existingVariant(command.code()), command.skuCode(), clock.instant()));
+                product -> product.removeSku(code, command.skuCode(), clock.instant()));
     }
 }

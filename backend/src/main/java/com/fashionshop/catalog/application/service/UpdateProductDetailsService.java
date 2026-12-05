@@ -4,6 +4,7 @@ import com.fashionshop.catalog.application.dto.ProductView;
 import com.fashionshop.catalog.application.dto.UpdateProductDetailsCommand;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.application.port.driving.UpdateProductDetailsUseCase;
+import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
 import com.fashionshop.shared.security.Permissions;
 import java.time.Clock;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,7 +32,7 @@ class UpdateProductDetailsService implements UpdateProductDetailsUseCase {
         var details = editor.details(command.details());
         return editor.edit(command.productId(), command.expectedVersion(), product -> {
             if (!product.slug().equals(details.slug()) && products.existsBySlug(details.slug())) {
-                throw CreateProductService.slugTaken(details.slug().value());
+                throw IdentifierTakenException.slug(details.slug());
             }
             product.updateDetails(details, editor.policy(), clock.instant());
         });

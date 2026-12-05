@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * One size of one colourway: the unit that has stock (inventory keys on {@link SkuId}). Part of the
- * {@link Product} aggregate and created only through it, so its constructor is package-private.
+ * {@link Product} aggregate and created only through it, so its factory is package-private.
  */
 public final class Sku {
 

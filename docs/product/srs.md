@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.8 | Slice 2b-3c-1: đổi thứ tự ảnh (IMG-06, IMG-07 ✅; IMG-10 còn phần xóa) | Đổi thứ tự xong; xóa ảnh ở 2b-3c-2 |
+| Đang review | 0.9 | Dọn dẹp sau review: GEN-03 gồm cả tham số ngoài body; GEN-11 thêm test thứ tự kiểm tra | Xóa ảnh ở 2b-3c-2 |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -74,7 +74,7 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 |---|---|---|---|---|
 | GEN-01 | Hệ thống phải trả mọi lỗi theo RFC 9457 (Problem Details), gồm `type`, `title`, `status`, `code` (mã ổn định để client rẽ nhánh) và `traceId`. | Kiến trúc §8 | `GlobalExceptionHandlerTest` | ✅ |
 | GEN-02 | **Nếu** xảy ra lỗi không lường trước, **thì** hệ thống phải trả 500 với `code` = `INTERNAL_ERROR` và không đưa stack trace hay thông điệp nội bộ ra ngoài. | NFR-06 | `GlobalExceptionHandlerTest#unexpectedErrorHidesInternals` | ✅ |
-| GEN-03 | **Nếu** body request sai định dạng hoặc vi phạm ràng buộc trường, **thì** hệ thống phải trả 400 và liệt kê từng trường vi phạm. | Conventions §2.7 | `GlobalExceptionHandlerTest#invalidBodyListsFieldViolations` | ✅ |
+| GEN-03 | **Nếu** body, tham số query, path hoặc phần multipart của request sai định dạng hoặc vi phạm ràng buộc, **thì** hệ thống phải trả 400 với `code` = `VALIDATION_FAILED` và liệt kê từng trường vi phạm theo tên client đã gửi. | Conventions §2.7 | `GlobalExceptionHandlerTest#invalidBodyListsFieldViolations`, `GlobalExceptionHandlerTest#GEN03_invalidRequestParameterListsItLikeABodyField`, `ProductImageAdminControllerTest#IMG05_anAltLongerThan150CharactersIs400` | ✅ |
 | GEN-04 | **Nếu** request tới `/api/v1/admin/**` không có thông tin đăng nhập hợp lệ, **thì** hệ thống phải trả 401. | BR-54 | `SecurityConfigTest`, `ProductAdminApiIT#anonymousCallerIs401` | ✅ |
 | GEN-05 | **Nếu** người đã đăng nhập không có vai trò `STAFF` hoặc `ADMIN` gọi API quản trị, **thì** hệ thống phải trả 403. | BR-54 | `SecurityConfigTest#customerCannotUseTheAdminApi`, `ProductAdminControllerTest#customersCannotEditProducts` | ✅ |
 | GEN-06 | Hệ thống phải trả tiền dưới dạng `{amount, currency}` với `amount` là số nguyên đồng và `currency` = `VND`. | BR-01 | `MoneyTest` | ✅ |
@@ -82,7 +82,7 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | GEN-08 | Hệ thống phải lưu mọi thời điểm theo UTC, trả ra theo ISO-8601 có múi giờ. | BR-62 | `ProductPersistenceAdapterIT#BR62_timesAreStoredAsInstantsWhateverTheSessionTimeZone`, `SchemaConventionsIT#BR62_everyTimestampColumnKeepsItsTimeZone`, `ProductAdminControllerTest#BR62_timesAreWrittenAsIsoInstantsInUtc` | ✅ |
 | GEN-09 | Hệ thống phải trả `ETag` (giá trị = phiên bản hiện tại) cho mọi tài nguyên quản trị sửa được. | Kiến trúc §8 | `ProductAdminControllerTest#createAnswers201WithLocationAndETag` | ✅ |
 | GEN-10 | **Nếu** request sửa tài nguyên quản trị không có header `If-Match`, **thì** hệ thống phải trả 428 và không thay đổi gì. | Kiến trúc §8 | `ProductAdminControllerTest#editWithoutIfMatchIs428` | ✅ |
-| GEN-11 | **Nếu** `If-Match` không khớp phiên bản hiện tại, **thì** hệ thống phải trả 412 và không thay đổi gì. | Kiến trúc §8 | `ProductAdminControllerTest#editOfAnOldVersionIs412`, `ProductPersistenceAdapterIT#concurrentEditsOfTheSameVersionLetOnlyOneWin` | ✅ |
+| GEN-11 | **Nếu** `If-Match` không khớp phiên bản hiện tại, **thì** hệ thống phải trả 412 và không thay đổi gì. | Kiến trúc §8 | `ProductAdminControllerTest#editOfAnOldVersionIs412`, `ProductPersistenceAdapterIT#concurrentEditsOfTheSameVersionLetOnlyOneWin`, `AddVariantServiceTest#GEN11_anOutdatedVersionWinsOverATakenCode`, `AddSkuServiceTest#GEN11_anOutdatedVersionWinsOverATakenBarcode` | ✅ |
 | GEN-12 | **Khi** hai request sửa cùng một tài nguyên với cùng phiên bản tới cùng lúc, hệ thống phải chấp nhận đúng một request và trả 412 cho request còn lại. | Kiến trúc §9 | `ProductPersistenceAdapterIT#concurrentEditsOfTheSameVersionLetOnlyOneWin` | ✅ |
 | GEN-13 | **Nếu** giá trị phải duy nhất (slug, mã) đã bị dùng, **thì** hệ thống phải trả 409 với `code` nói rõ giá trị nào, kể cả khi hai request tạo cùng lúc. | — | `ProductPersistenceAdapterIT#racingSlugIsCaughtByTheUniqueConstraint`, `ProductAdminApiIT#secondProductWithTheSameSlugIs409` | ✅ |
 | GEN-14 | **Nếu** request đúng định dạng nhưng vi phạm luật nghiệp vụ, **thì** hệ thống phải trả 422 với `code` của luật đó. | — | `ProductAdminControllerTest#businessRuleViolationIs422` | ✅ |
@@ -360,6 +360,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.9 | GEN-03 mở rộng: tham số query, path, multipart sai cũng trả `VALIDATION_FAILED` kèm danh sách trường (trước đó trả `BAD_REQUEST` không có danh sách). GEN-11 thêm test: request cũ trả 412 trước khi kiểm mã trùng | Review toàn bộ code tìm ra một loại lỗi mang hai mã |
 | 0.8 | Slice 2b-3c-1: IMG-06, IMG-07 ✅; IMG-10 thêm phần đổi thứ tự. Tách 2b-3c thành 2b-3c-1 (đổi thứ tự) và 2b-3c-2 (xóa) | Cả 2b-3c trong một PR ra khoảng 600 dòng |
 | 0.7 | Slice 2b-3b: IMG-01 → IMG-05, IMG-09 ✅; IMG-10 🟡 (thêm ảnh xong, còn xóa và đổi thứ tự ở 2b-3c) | Slice tải ảnh lên đã có test |
 | 0.6 | Tách slice 2b-3 thành 2b-3a (ADR-0012 và adapter lưu trữ), 2b-3b (tải ảnh lên), 2b-3c (đổi thứ tự, xóa); IMG-01 → IMG-05, IMG-09, IMG-10 chuyển 🟡 | Làm cả 10 ID trong một PR ra khoảng 850 dòng code chính |

@@ -4,7 +4,6 @@ import com.fashionshop.catalog.application.dto.AddVariantCommand;
 import com.fashionshop.catalog.application.dto.ProductView;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.application.port.driving.AddVariantUseCase;
-import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
 import com.fashionshop.catalog.domain.model.ColorFamily;
 import com.fashionshop.catalog.domain.valueobject.NewVariant;
@@ -40,15 +39,13 @@ class AddVariantService implements AddVariantUseCase {
                 command.colorName(),
                 ColorFamily.valueOf(command.colorFamily()),
                 ProductEditor.price(command.price()));
-        var code = spec.code();
-        if (products.existsByVariantCode(code)) {
-            throw new IdentifierTakenException(
-                    CatalogErrorCode.VARIANT_CODE_TAKEN, "Mã phối màu " + code + " đã được dùng.", code.value());
-        }
         var variantId = new VariantId(UuidV7.generate(clock));
-        return editor.edit(
-                command.productId(),
-                command.expectedVersion(),
-                product -> product.addVariant(variantId, spec, clock.instant()));
+        return editor.edit(command.productId(), command.expectedVersion(), product -> {
+            // After the version check: an outdated request is 412 whatever else is wrong with it (GEN-11).
+            if (products.existsByVariantCode(spec.code())) {
+                throw IdentifierTakenException.variantCode(spec.code());
+            }
+            product.addVariant(variantId, spec, clock.instant());
+        });
     }
 }

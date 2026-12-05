@@ -21,7 +21,6 @@ public final class ProductImage {
     private final String alt;
     private final Instant createdAt;
 
-    @SuppressWarnings("checkstyle:ParameterNumber")
     private ProductImage(ImageId id, ImageType type, String storageKey, String alt, Instant createdAt) {
         if (alt.isBlank() || alt.length() > MAX_ALT_LENGTH) {
             throw new IllegalArgumentException("alt must be 1-" + MAX_ALT_LENGTH + " characters");

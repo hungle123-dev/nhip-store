@@ -14,6 +14,7 @@ import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
 import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
 import com.fashionshop.catalog.domain.valueobject.VariantCode;
+import com.fashionshop.shared.domain.StaleVersionException;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +57,17 @@ class AddVariantServiceTest {
                         CatalogRuleViolationException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_PRICE));
         then(ports.products).should(never()).findById(any());
+    }
+
+    /** An outdated request is 412 whatever else is wrong with it: the admin must reload first. */
+    @Test
+    void GEN11_anOutdatedVersionWinsOverATakenCode() {
+        var product = ports.stored(draft());
+        given(ports.products.existsByVariantCode(new VariantCode("NR-WHT"))).willReturn(true);
+        var outdated = new AddVariantCommand(
+                product.id().value(), product.version() + 1, "NR-WHT", "Trắng", "WHITE", Ports.listPrice(2_900_000));
+
+        assertThatThrownBy(() -> service.execute(outdated)).isInstanceOf(StaleVersionException.class);
     }
 
     private static AddVariantCommand command(UUID productId, PriceInput price) {
