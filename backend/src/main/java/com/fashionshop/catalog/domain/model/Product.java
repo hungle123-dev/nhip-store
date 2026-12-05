@@ -6,6 +6,7 @@ import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
 import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
 import com.fashionshop.catalog.domain.valueobject.CatalogPolicy;
 import com.fashionshop.catalog.domain.valueobject.CategoryId;
+import com.fashionshop.catalog.domain.valueobject.NewImage;
 import com.fashionshop.catalog.domain.valueobject.NewVariant;
 import com.fashionshop.catalog.domain.valueobject.ProductDetails;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
@@ -133,6 +134,18 @@ public final class Product {
     }
 
     /**
+     * IMG-01, IMG-04, IMG-05: adds a photo at the end of a colourway. With no alt text given, the image is
+     * described by what it shows, "product – colour", which a screen reader can use (NFR-08).
+     */
+    public ProductImage addImage(VariantCode code, NewImage image, CatalogPolicy policy, Instant now) {
+        var variant = variant(code);
+        var alt = image.alt() != null ? image.alt() : defaultAlt(variant);
+        var added = variant.addImage(image, alt, policy.maxImagesPerVariant(), now);
+        touch(now);
+        return added;
+    }
+
+    /**
      * Removing a size is only safe while the product is a draft: once sold, a size has stock and order
      * history that point at it.
      */
@@ -222,6 +235,13 @@ public final class Product {
     /** A change anywhere in the product is a change of the product (its version moves with it). */
     private void touch(Instant now) {
         this.updatedAt = now;
+    }
+
+    private String defaultAlt(Variant variant) {
+        var alt = details.name() + " – " + variant.colorName();
+        return alt.length() <= ProductImage.MAX_ALT_LENGTH
+                ? alt
+                : alt.substring(0, ProductImage.MAX_ALT_LENGTH).strip();
     }
 
     private void ensureColorIsFree(String colorName, @Nullable Variant except) {

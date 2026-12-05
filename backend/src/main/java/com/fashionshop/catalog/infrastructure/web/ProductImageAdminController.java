@@ -1,0 +1,71 @@
+package com.fashionshop.catalog.infrastructure.web;
+
+import com.fashionshop.catalog.application.dto.AddImageCommand;
+import com.fashionshop.catalog.application.dto.ImageFile;
+import com.fashionshop.catalog.application.port.driving.AddImageUseCase;
+import com.fashionshop.shared.web.ETags;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * Photos of a colourway (BR-63, ADR-0012). Like every product edit, each change needs {@code If-Match} and
+ * moves the product's version (IMG-10). A file over 5 MB never gets here: the multipart limit answers 413
+ * while it is still arriving (IMG-02).
+ */
+@RestController
+@Tag(name = "Admin products")
+@RequestMapping("/api/v1/admin/products/{id}/variants/{code}/images")
+class ProductImageAdminController {
+
+    private final AddImageUseCase addImage;
+
+    ProductImageAdminController(AddImageUseCase addImage) {
+        this.addImage = addImage;
+    }
+
+    /** IMG-01: the file goes last in the colourway's list. A blank {@code alt} becomes "product – colour". */
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    ResponseEntity<ProductResponse> add(
+            @PathVariable UUID id,
+            @PathVariable String code,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) @Nullable String ifMatch,
+            @RequestPart("file") MultipartFile file,
+            @RequestParam(name = "alt", required = false) @Nullable @Size(max = 150) String alt) {
+        var command = new AddImageCommand(id, ETags.requireVersion(ifMatch), code, alt, new UploadedFile(file));
+        var view = addImage.execute(command);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .eTag(ETags.of(view.version()))
+                .body(ProductResponse.from(view));
+    }
+
+    /** The multipart file as the use case sees it; its name and {@code Content-Type} are left out on purpose. */
+    private record UploadedFile(MultipartFile file) implements ImageFile {
+
+        @Override
+        public long size() {
+            return file.getSize();
+        }
+
+        @Override
+        public InputStream open() throws IOException {
+            return file.getInputStream();
+        }
+    }
+}

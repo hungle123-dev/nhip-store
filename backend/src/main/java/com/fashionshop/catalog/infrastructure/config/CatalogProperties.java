@@ -10,7 +10,10 @@ import org.springframework.validation.annotation.Validated;
  * application at startup instead of surfacing as odd behaviour later (lesson G4.03 9).
  *
  * @param maxQuantityPerOrder BR-10 ⚙5: the most of one size per cart line. At most 10, the per-order cap.
+ * @param maxImagesPerVariant BR-63 ⚙8: the most images per colourway
  */
 @Validated
 @ConfigurationProperties("shop.catalog")
-public record CatalogProperties(@Min(1) @Max(10) int maxQuantityPerOrder) {}
+public record CatalogProperties(
+        @Min(1) @Max(10) int maxQuantityPerOrder,
+        @Min(3) @Max(20) int maxImagesPerVariant) {}

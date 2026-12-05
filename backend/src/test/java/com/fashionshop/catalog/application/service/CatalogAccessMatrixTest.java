@@ -5,6 +5,7 @@ import static com.fashionshop.catalog.application.service.CatalogAccessMatrixTes
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.fashionshop.catalog.application.dto.AddImageCommand;
 import com.fashionshop.catalog.application.dto.AddSkuCommand;
 import com.fashionshop.catalog.application.dto.AddVariantCommand;
 import com.fashionshop.catalog.application.dto.ChangeVariantPriceCommand;
@@ -14,8 +15,10 @@ import com.fashionshop.catalog.application.dto.RemoveSkuCommand;
 import com.fashionshop.catalog.application.dto.UpdateProductDetailsCommand;
 import com.fashionshop.catalog.application.dto.UpdateVariantCommand;
 import com.fashionshop.catalog.application.port.driven.CategoryRepositoryPort;
+import com.fashionshop.catalog.application.port.driven.ImageStoragePort;
 import com.fashionshop.catalog.application.port.driven.ProductListPort;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
+import com.fashionshop.catalog.application.port.driving.AddImageUseCase;
 import com.fashionshop.catalog.application.port.driving.AddSkuUseCase;
 import com.fashionshop.catalog.application.port.driving.AddVariantUseCase;
 import com.fashionshop.catalog.application.port.driving.ChangeVariantPriceUseCase;
@@ -25,6 +28,7 @@ import com.fashionshop.catalog.application.port.driving.RemoveSkuUseCase;
 import com.fashionshop.catalog.application.port.driving.UpdateProductDetailsUseCase;
 import com.fashionshop.catalog.application.port.driving.UpdateVariantUseCase;
 import com.fashionshop.catalog.domain.CatalogFixtures;
+import com.fashionshop.catalog.domain.TestImages;
 import com.fashionshop.catalog.domain.valueobject.CatalogPolicy;
 import com.fashionshop.shared.security.Roles;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -147,7 +151,14 @@ class CatalogAccessMatrixTest {
                     "execute",
                     WRITE,
                     ctx -> ctx.getBean(RemoveSkuUseCase.class)
-                            .execute(new RemoveSkuCommand(PRODUCT, 0, "RN1024-WHT", "RN1024-WHT-42"))));
+                            .execute(new RemoveSkuCommand(PRODUCT, 0, "RN1024-WHT", "RN1024-WHT-42"))),
+            new Row(
+                    AddImageUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(AddImageUseCase.class)
+                            .execute(new AddImageCommand(
+                                    PRODUCT, 0, "RN1024-WHT", null, new BytesImageFile(TestImages.png())))));
 
     @Autowired
     ApplicationContext context;
@@ -240,7 +251,8 @@ class CatalogAccessMatrixTest {
         UpdateVariantService.class,
         ChangeVariantPriceService.class,
         AddSkuService.class,
-        RemoveSkuService.class
+        RemoveSkuService.class,
+        AddImageService.class
     })
     static class Services {
 
@@ -252,6 +264,11 @@ class CatalogAccessMatrixTest {
         @Bean
         ProductListPort productList() {
             return mock(ProductListPort.class);
+        }
+
+        @Bean
+        ImageStoragePort images() {
+            return mock(ImageStoragePort.class);
         }
 
         @Bean
