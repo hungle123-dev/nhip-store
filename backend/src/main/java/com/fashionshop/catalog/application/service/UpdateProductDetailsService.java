@@ -4,7 +4,7 @@ import com.fashionshop.catalog.application.dto.ProductView;
 import com.fashionshop.catalog.application.dto.UpdateProductDetailsCommand;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.application.port.driving.UpdateProductDetailsUseCase;
-import com.fashionshop.shared.security.Roles;
+import com.fashionshop.shared.security.Permissions;
 import java.time.Clock;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** US-22: replace the shared details of a product (name, texts, category, gender, limits). */
 @Service
 @Transactional
-@PreAuthorize(Roles.BACK_OFFICE)
+@PreAuthorize(Permissions.CATALOG_WRITE)
 class UpdateProductDetailsService implements UpdateProductDetailsUseCase {
 
     private final ProductEditor editor;

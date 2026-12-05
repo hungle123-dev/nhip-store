@@ -14,3 +14,6 @@ shop:
     dev-admin: # back-office login until the identity module exists (M3)
       username: admin
       password: ${DEV_ADMIN_PASSWORD:local-admin-only}
+    dev-staff: # STAFF reads the catalog but cannot change it (BR-54, CAT-26/27)
+      username: staff
+      password: ${DEV_STAFF_PASSWORD:local-staff-only}

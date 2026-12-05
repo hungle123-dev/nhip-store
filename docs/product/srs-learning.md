@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.1 | [SRS](srs.md) v0.3 |
+| Đang review | 0.2 | [SRS](srs.md) v0.4 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -113,15 +113,23 @@ Link phân trang hay bị người dùng sửa tay hoặc lưu lại từ bản 
 Khi dữ liệu thay đổi giữa hai lần đọc trang: thêm một dòng làm một thẻ bị lặp, xóa một dòng làm một thẻ bị sót. Trang càng sâu, `OFFSET` càng chậm. Cursor (keyset) tránh cả hai.
 </details>
 
-### GEN-08 · Thời gian lưu UTC 🟡
+### GEN-08 · Thời gian lưu UTC ✅
 - **Bài:** G4.01 §7.2; G5.01 §11.4; G0.17 §6.4
 - **Học được:** lưu `timestamptz`, giữ `Instant` trong domain, chỉ đổi múi giờ ở chỗ hiển thị.
 - **Bẫy:** `LocalDateTime` không có múi giờ; server đổi múi giờ là dữ liệu cũ sai lệch mà không ai biết.
-- **Kiểm chứng:** chưa có test riêng, thêm ở slice 2b.
+- **Kiểm chứng:** `ProductPersistenceAdapterIT#BR62_timesAreStoredAsInstantsWhateverTheSessionTimeZone`, `SchemaConventionsIT#BR62_everyTimestampColumnKeepsItsTimeZone`, `ProductAdminControllerTest#BR62_timesAreWrittenAsIsoInstantsInUtc`
 
 <details><summary>Vì sao domain nhận <code>Instant</code> qua tham số mà không tự gọi <code>Instant.now()</code>?</summary>
 
 Để test điều khiển được thời gian (khung giờ sale, hết hạn) mà không phải `sleep`. ArchUnit chặn việc gọi đồng hồ hệ thống trong code (`noSystemClock`).
+</details>
+<details><summary>Vì sao test chọn 23:30 UTC và đặt múi giờ phiên là <code>Asia/Ho_Chi_Minh</code>?</summary>
+
+23:30 UTC đã là 06:30 sáng hôm sau ở Việt Nam, nên lệch múi giờ làm sai cả ngày, dễ thấy. Nếu cột là `timestamp` không múi giờ, đọc trong phiên khác múi giờ sẽ ra một thời điểm khác. `timestamptz` lưu thời điểm tuyệt đối, phiên nào đọc cũng ra cùng `Instant`.
+</details>
+<details><summary>Sao không chỉ test một cột mà quét cả schema?</summary>
+
+Lỗi thật nằm ở migration sau này: ai đó viết `TIMESTAMP` thay vì `TIMESTAMPTZ`. Test quét `information_schema` bắt được mọi bảng mới, kể cả của module chưa tồn tại.
 </details>
 
 ### GEN-09 · Trả `ETag` ✅
@@ -415,11 +423,11 @@ Có luật trải trên nhiều phối màu (tên màu không trùng, điều ki
 Mọi field đổi tên trong domain sẽ phá client, và aggregate có thể lộ thứ không nên lộ (G3.07 §8.3, G4.01 §7.1).
 </details>
 
-### CAT-19 · Đăng bán sản phẩm ⬜ 2b
+### CAT-19 · Đăng bán sản phẩm ⬜ 2b-4
 - **Bài:** G3.05 §3; G0.03 §6.1, §6.5
 - **Học được:** cài vòng đời bằng enum cùng một hàm chuyển trạng thái, và biết khi nào cần State pattern đầy đủ.
 - **Bẫy:** dùng cờ `boolean published`, `archived`, sinh ra trạng thái ma "vừa published vừa archived".
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-4.
 
 <details><summary>Enum + hàm chuyển, hay State pattern với mỗi trạng thái một class?</summary>
 
@@ -430,43 +438,43 @@ Ba trạng thái, ít hành vi khác nhau: enum là đủ và dễ đọc. State
 Có, nếu không thì sản phẩm cũ nhảy lên đầu "mới nhất" (BRW-07). Đây là lý do cần lưu riêng thời điểm đăng bán lần đầu.
 </details>
 
-### CAT-20 · Điều kiện đăng bán ⬜ 2b
+### CAT-20 · Điều kiện đăng bán ⬜ 2b-4
 - **Bài:** G5.01 §9.2; G3.09 §4.1
 - **Học được:** kiểm một luật trải trên cả cây aggregate và báo đủ mọi chỗ còn thiếu trong một lần.
 - **Bẫy:** ném lỗi ở chỗ thiếu đầu tiên. Admin sửa xong một phối màu lại bị báo phối màu khác.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-4.
 
 <details><summary>Vì sao gom hết chỗ thiếu thay vì báo cái đầu tiên?</summary>
 
 Mỗi lần thử đăng bán là một vòng mất thời gian của admin. Danh sách đủ cho phép sửa một lần.
 </details>
 
-### CAT-21 · Ngừng bán sản phẩm ⬜ 2b
+### CAT-21 · Ngừng bán sản phẩm ⬜ 2b-4
 - **Bài:** G3.05 §3; G3.09 §9
 - **Học được:** ghi nhận sự kiện "đã ngừng bán" để danh sách (BRW-11) và giỏ hàng sau này phản ứng.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-4.
 
 <details><summary>Vì sao ngừng bán mà không xóa sản phẩm?</summary>
 
 Đơn hàng cũ còn trỏ tới nó, và có thể bán lại. Xóa mềm bằng trạng thái giữ được lịch sử.
 </details>
 
-### CAT-22 · Chuyển trạng thái sai thì 422 ⬜ 2b
+### CAT-22 · Chuyển trạng thái sai thì 422 ⬜ 2b-4
 - **Bài:** G3.05 §3.3; G5.01 §5.2, §7
 - **Học được:** biến bảng chuyển trạng thái thành test tham số hóa, mỗi ô một test.
 - **Bẫy:** chỉ test đường đi đúng. Lỗi trạng thái hay nằm ở các ô bị cấm.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-4.
 
 <details><summary>Đăng bán sản phẩm đã <code>ACTIVE</code>: vì sao báo lỗi mà không lặng lẽ bỏ qua (idempotent)?</summary>
 
 Cả hai đều an toàn. Báo lỗi giúp admin biết thao tác không có tác dụng gì. Nếu client hay gửi lại vì mạng chập chờn thì idempotent sẽ hợp hơn (G4.12 §3.2). SRS đã chọn báo lỗi; hãy nêu lý do trong PR.
 </details>
 
-### CAT-24 · Danh sách sản phẩm cho quản trị ⬜ 2b
+### CAT-24 · Danh sách sản phẩm cho quản trị ⬜ 2b-2
 - **Bài:** G4.01 §8; G4.05 §7.3–7.4; G4.04 §10.2
 - **Học được:** viết truy vấn lọc, tìm và phân trang; chọn index cho tìm theo tên.
 - **Bẫy:** `LIKE '%áo%'` không dùng được B-tree; tải cả cây phối màu cho mỗi dòng gây N+1.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-2.
 
 <details><summary>Tìm theo tên cần index gì?</summary>
 
@@ -483,11 +491,13 @@ Cả hai đều an toàn. Báo lỗi giúp admin biết thao tác không có tá
 Không: `NULL` không bằng `NULL`, nên `UNIQUE` cho phép nhiều dòng `NULL` (G4.04 §9.3). Muốn cấm thì cần `NULLS NOT DISTINCT`.
 </details>
 
-### CAT-26 · STAFF không được sửa sản phẩm ⬜ 2b
-- **Bài:** G8.01 §4; G8.03 §4, §11
+### CAT-26 · STAFF không được sửa sản phẩm ✅
+- **Bài:** G8.01 §4; G8.03 §3, §4, §10.2, §11
 - **Học được:** viết ma trận vai trò × thao tác rồi biến nó thành test tham số hóa. Đây là lỗi thật mà slice 2a để lọt.
-- **Bẫy:** gộp "nhân viên" và "quản trị" thành một quyền "admin API".
-- **Kiểm chứng:** viết ở slice 2b.
+- **Bẫy:**
+  - gộp "nhân viên" và "quản trị" thành một quyền "admin API";
+  - kiểm phân quyền trong test web có mock use case: `@PreAuthorize` nằm trên service thật, nên mock không bao giờ chạy luật.
+- **Kiểm chứng:** `CatalogAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases`, `ProductAdminApiIT#BR54_staffCannotChangeAProduct`, `ArchitectureTest`
 
 <details><summary>Lỗi này thuộc A01 hay A07?</summary>
 
@@ -495,13 +505,28 @@ A01 Broken Access Control: hệ thống biết đúng người là STAFF (xác t
 </details>
 <details><summary>Vì sao slice 2a lọt lỗi này dù có test phân quyền?</summary>
 
-Test chỉ kiểm "khách thì bị chặn", không có ma trận đầy đủ cho mọi vai trò. Ma trận phân quyền chính là đặc tả (G8.03 §11.1): thiếu ô nào là thiếu test đó.
+Hai lý do cộng lại:
+- Test chỉ kiểm "khách thì bị chặn", không có ma trận đầy đủ cho mọi vai trò. Ma trận phân quyền chính là đặc tả (G8.03 §11.1): thiếu ô nào là thiếu test đó.
+- Test controller mock use case. Luật nằm trên service thật (qua proxy của Spring, G8.03 §10.2), nên trong test đó không có luật nào chạy cả. Vì vậy ma trận chạy trên service thật, chỉ mock port.
+</details>
+<details><summary>Vì sao code ghi <code>Permissions.CATALOG_WRITE</code> mà không ghi <code>hasRole('ADMIN')</code>?</summary>
+
+Kiểm tra theo quyền, không theo vai trò (G8.03 §4.1). Bảng vai trò → quyền nằm ở một chỗ (`Permissions`). Muốn cho STAFF sửa giá sau này thì chỉ sửa bảng, không phải lục 8 service.
+</details>
+<details><summary>Thêm use case mới mà quên khai báo quyền thì sao?</summary>
+
+Có hai lưới. ArchUnit đỏ nếu service cài driving port mà không có `@PreAuthorize` (mặc định từ chối, G8.03 §3). Test ma trận đỏ nếu driving port không có dòng trong bảng (G8.03 §11.3). Phải quyết định ai được gọi thì mới merge được.
+</details>
+<details><summary>Luật URL đã có, sao còn <code>@PreAuthorize</code> trên use case?</summary>
+
+Luật URL chỉ thô: "vào khu admin cần ADMIN hoặc STAFF". Phân biệt đọc/ghi nằm ở use case, vì job, queue hay một adapter khác sau này cũng gọi use case mà không đi qua URL.
 </details>
 
-### CAT-27 · STAFF được xem sản phẩm ⬜ 2b
+### CAT-27 · STAFF được xem sản phẩm ✅
 - **Bài:** G8.03 §4.2; G8.01 §2.2 (quyền tối thiểu)
 - **Học được:** cấp quyền đọc và quyền ghi riêng cho từng vai trò.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Bẫy:** sửa CAT-26 bằng cách chặn STAFF khỏi cả khu admin. STAFF mất luôn quyền tra mã SKU mà việc nhập kho cần.
+- **Kiểm chứng:** `CatalogAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases`, `ProductAdminApiIT#BR54_staffCanReadAProduct`. Danh sách quản trị (CAT-24, 2b-2) sẽ thêm một dòng vào ma trận.
 
 <details><summary>Quyền tối thiểu nghĩa là gì ở đây?</summary>
 
@@ -512,33 +537,33 @@ STAFF cần tra mã SKU để nhập kho, nên được đọc. STAFF không c�
 
 ## 3. Ảnh sản phẩm (IMG)
 
-### IMG-01 · Tải ảnh lên ⬜ 2b
+### IMG-01 · Tải ảnh lên ⬜ 2b-3
 - **Bài:** G6.04 §5.1–5.2; G3.07 §4 (port cho lưu trữ); G3.10
 - **Học được:** đặt lưu trữ file sau một driven port, để đổi ổ đĩa local sang object storage không đụng tới application.
 - **Bẫy:** lưu ảnh dạng `bytea` trong PostgreSQL. Database phình to, backup chậm, và không đưa được lên CDN.
-- **Kiểm chứng:** viết ở slice 2b; quyết định ghi vào ADR lưu ảnh (Q-S2).
+- **Kiểm chứng:** viết ở slice 2b-3; quyết định ghi vào ADR lưu ảnh (Q-S2).
 
 <details><summary>Lưu file trước hay lưu dòng database trước?</summary>
 
 Đây là bài toán ghi hai nơi (G9.05 §2). Lưu file trước rồi mới lưu dòng: nếu bước sau hỏng thì chỉ còn một file mồ côi, dọn được bằng job. Làm ngược lại thì có dòng trỏ tới file không tồn tại.
 </details>
 
-### IMG-02 · File quá 5 MB thì 413 ⬜ 2b
+### IMG-02 · File quá 5 MB thì 413 ⬜ 2b-3
 - **Bài:** G8.05 §2.4; G4.01 §5
 - **Học được:** chặn kích thước ở biên (cấu hình multipart), trước khi đọc hết file vào bộ nhớ.
 - **Bẫy:** đọc cả file vào `byte[]` rồi mới kiểm. Kẻ tấn công gửi file 2 GB là hết RAM.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-3.
 
 <details><summary>Vì sao kiểm kích thước ở cấu hình server mà không ở code?</summary>
 
 Khi request tới code thì file đã được đọc. Giới hạn ở tầng nhận request mới chặn được trước khi tốn tài nguyên.
 </details>
 
-### IMG-03 · Chỉ nhận JPEG, PNG, WebP ⬜ 2b
+### IMG-03 · Chỉ nhận JPEG, PNG, WebP ⬜ 2b-3
 - **Bài:** G8.05 §2.2; G8.01 §6.5
 - **Học được:** nhận diện loại file bằng magic bytes theo allowlist.
 - **Bẫy:** tin phần mở rộng `.jpg` hoặc header `Content-Type`. Cả hai do client tự đặt.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-3.
 
 <details><summary>Vì sao allowlist mà không blocklist?</summary>
 
@@ -549,31 +574,31 @@ Blocklist phải liệt kê mọi loại nguy hiểm và luôn thiếu một lo�
 Tải lên một file HTML/SVG có script với nhãn `image/png`. Nếu file được phục vụ lại cùng domain, đó là stored XSS.
 </details>
 
-### IMG-04 · Tối đa 8 ảnh ⬜ 2b
+### IMG-04 · Tối đa 8 ảnh ⬜ 2b-3
 - **Bài:** G8.05 §2.4; G3.09 §4
 - **Học được:** đặt giới hạn số lượng trong aggregate, vừa là luật nghiệp vụ vừa là giới hạn tài nguyên.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-3.
 
 <details><summary>Hai request tải ảnh thứ 8 cùng lúc thì sao?</summary>
 
 Cả hai cùng thấy 7 ảnh. Optimistic lock trên phiên bản sản phẩm (IMG-10) chặn request thứ hai bằng 412.
 </details>
 
-### IMG-05 · Alt text ⬜ 2b
+### IMG-05 · Alt text ⬜ 2b-3
 - **Bài:** G3.09 §10.2
 - **Học được:** đặt giá trị mặc định có nghĩa trong domain thay vì để trống.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-3.
 
 <details><summary>Vì sao bắt buộc có alt?</summary>
 
 Trình đọc màn hình dùng alt để đọc cho người khiếm thị (NFR-08). Alt cũng giúp tìm kiếm ảnh. Alt mặc định "tên – màu" tốt hơn alt rỗng.
 </details>
 
-### IMG-06 · Đổi thứ tự ảnh ⬜ 2b
+### IMG-06 · Đổi thứ tự ảnh ⬜ 2b-3
 - **Bài:** G4.01 §3, §4; G5.01 §5.4
 - **Học được:** thiết kế thao tác "đặt lại cả thứ tự" idempotent, kiểm danh sách đầu vào là một hoán vị đúng.
 - **Bẫy:** API "chuyển ảnh X lên một bậc". Gửi lại là chuyển thêm một bậc nữa.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-3.
 
 <details><summary>Vì sao gửi cả danh sách ID mà không gửi "ảnh X sang vị trí 3"?</summary>
 
@@ -584,41 +609,41 @@ Danh sách đầy đủ là idempotent: gửi hai lần ra cùng kết quả. L�
 Cùng số phần tử, không trùng, và tập ID bằng tập ID hiện có. Ba trường hợp biên cần test: thiếu, thừa, trùng.
 </details>
 
-### IMG-07 · Ảnh chính và ảnh rê chuột ⬜ 2b
+### IMG-07 · Ảnh chính và ảnh rê chuột ⬜ 2b-3
 - **Bài:** G0.17 §5 (mỗi sự thật một chỗ)
 - **Học được:** suy vai trò của ảnh từ vị trí thay vì lưu thêm cờ.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-3.
 
 <details><summary>Vì sao không lưu cờ <code>is_primary</code>?</summary>
 
 Cờ và thứ tự có thể lệch nhau (hai ảnh cùng là chính, hoặc không ảnh nào). Suy từ vị trí thì không thể lệch.
 </details>
 
-### IMG-08 · Không xóa ảnh xuống dưới 3 khi đang bán ⬜ 2b
+### IMG-08 · Không xóa ảnh xuống dưới 3 khi đang bán ⬜ 2b-3
 - **Bài:** G3.09 §4.1; G0.03 §6
 - **Học được:** giữ bất biến của trạng thái `ACTIVE` sau mọi thao tác, không chỉ lúc đăng bán.
 - **Bẫy:** chỉ kiểm điều kiện lúc đăng bán, rồi cho xóa ảnh tùy ý sau đó.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-3.
 
 <details><summary>Vì sao luật này cùng gốc với CAT-20?</summary>
 
 CAT-20 kiểm lúc bước vào `ACTIVE`; IMG-08 giữ điều đó trong suốt thời gian ở `ACTIVE`. Một bất biến phải đúng ở mọi thời điểm, không chỉ ở cửa vào.
 </details>
 
-### IMG-09 · Trả URL ảnh gốc ⬜ 2b
+### IMG-09 · Trả URL ảnh gốc ⬜ 2b-3
 - **Bài:** G6.04 §5.3; G9.01 §7
 - **Học được:** tách "lưu ảnh" khỏi "phục vụ ảnh": backend trả URL, CDN hoặc storefront lo đổi định dạng và kích thước.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-3.
 
 <details><summary>Vì sao không để backend tạo sẵn ảnh nhiều kích thước?</summary>
 
 Mỗi thiết kế giao diện mới cần một kích thước mới. Đổi kích thước lúc phục vụ (có cache) linh hoạt hơn và không phải xử lý lại toàn bộ ảnh cũ.
 </details>
 
-### IMG-10 · Ảnh cũng theo phiên bản sản phẩm ⬜ 2b
+### IMG-10 · Ảnh cũng theo phiên bản sản phẩm ⬜ 2b-3
 - **Bài:** G4.07 §5.6; G3.09 §6.2
 - **Học được:** áp lại cơ chế ETag/If-Match cho tài nguyên con.
-- **Kiểm chứng:** viết ở slice 2b.
+- **Kiểm chứng:** viết ở slice 2b-3.
 
 <details><summary>Ảnh là file, sao phải tăng phiên bản sản phẩm?</summary>
 
@@ -1085,4 +1110,5 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.2 | Slice 2b-1: hoàn tất thẻ CAT-26, CAT-27, GEN-08 (test thật, bẫy và câu hỏi rút ra khi làm); ghi slice con 2b-1 → 2b-4 vào tiêu đề thẻ | Thẻ phải khớp với code đã viết |
 | 0.1 | Bản đầu: một thẻ cho mỗi ID còn hiệu lực trong SRS v0.3 | Mỗi slice gom nhiều bài học; theo từng ID thì biết đúng bài nào gắn với việc nào |

@@ -10,7 +10,7 @@ import com.fashionshop.catalog.domain.valueobject.SizeLabel;
 import com.fashionshop.catalog.domain.valueobject.SkuSpec;
 import com.fashionshop.shared.domain.SkuId;
 import com.fashionshop.shared.domain.UuidV7;
-import com.fashionshop.shared.security.Roles;
+import com.fashionshop.shared.security.Permissions;
 import java.time.Clock;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** US-22: add a size to a colourway. Its stock record is created by inventory in slice 3. */
 @Service
 @Transactional
-@PreAuthorize(Roles.BACK_OFFICE)
+@PreAuthorize(Permissions.CATALOG_WRITE)
 class AddSkuService implements AddSkuUseCase {
 
     private final ProductEditor editor;
