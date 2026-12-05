@@ -218,6 +218,28 @@ public final class Variant {
         return ids.stream().map(id -> id.value().toString()).toList();
     }
 
+    /**
+     * IMG-08: takes an image out. The images after it move up one place, so removing the main image makes the
+     * hover image the main one (IMG-07).
+     *
+     * @param minToKeep how many images must remain; 0 when the product is not on sale
+     */
+    ProductImage removeImage(ImageId imageId, int minToKeep, Instant now) {
+        var image = images.stream()
+                .filter(i -> i.id().equals(imageId))
+                .findFirst()
+                .orElseThrow(() -> CatalogItemNotFoundException.image(imageId));
+        if (images.size() - 1 < minToKeep) {
+            throw new CatalogRuleViolationException(
+                    CatalogErrorCode.NOT_ENOUGH_IMAGES,
+                    "Phối màu " + code + " của sản phẩm đang bán phải giữ ít nhất " + minToKeep + " ảnh.",
+                    Map.of("variant", code.value(), "min", minToKeep, "current", images.size()));
+        }
+        images.remove(image);
+        this.updatedAt = now;
+        return image;
+    }
+
     private Optional<Sku> findSku(String skuCode) {
         return skus.stream().filter(sku -> sku.code().equals(skuCode)).findFirst();
     }

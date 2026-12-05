@@ -55,7 +55,8 @@ Chọn **(4)**.
 - (+) Test tích hợp gọi API S3 qua mạng thật (Testcontainers), nên kiểm được cả việc "không có object nào bị ghi" khi request bị từ chối.
 - (−) S3Mock không kiểm access key và không có bucket policy: cấu hình sai khóa hay quyền của R2 chỉ lộ ra khi chạy trên môi trường thật. Cần một lần thử tải ảnh lên R2 khi deploy staging (M5).
 - (−) Thêm một dịch vụ cho máy local (S3Mock trong `docker-compose`) và một dependency lớn (AWS SDK).
-- (−) File mồ côi khi bước ghi database hỏng, hoặc khi xóa ảnh (slice 2b-3c). Cần một job dọn dẹp so key trong bucket với bảng `product_images`.
+- (−) File mồ côi khi bước ghi database của lần tải lên hỏng. Cần một job dọn dẹp so key trong bucket với bảng `product_images`.
+- **Xóa ảnh** (IMG-08, slice 2b-3c-2) không gọi S3 trong transaction: use case phát event `ImageRemoved`, được lưu vào `event_publication` cùng transaction với việc xóa dòng (outbox, ADR-0004); listener xóa file sau commit và worker gửi lại event nếu lần xóa hỏng. Rollback thì file còn nguyên. Vì vậy xóa ảnh không để lại file mồ côi.
 - **Khi nào nên xem lại:**
   - Khách (không chỉ admin) được tải ảnh lên, ví dụ ảnh đánh giá: lưu lượng và rủi ro khác hẳn, nên xem lại presigned upload, xóa EXIF và quét file.
   - Số file mồ côi vượt khoảng 1% số ảnh.

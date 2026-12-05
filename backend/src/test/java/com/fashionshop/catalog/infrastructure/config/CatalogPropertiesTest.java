@@ -22,29 +22,51 @@ class CatalogPropertiesTest {
 
     @Test
     void BR10_policyComesFromConfiguration() {
-        context.withPropertyValues("shop.catalog.max-quantity-per-order=3", "shop.catalog.max-images-per-variant=8")
+        context.withPropertyValues(
+                        "shop.catalog.max-quantity-per-order=3",
+                        "shop.catalog.min-images-per-variant=3",
+                        "shop.catalog.max-images-per-variant=8")
                 .run(ctx -> assertThat(ctx.getBean(CatalogPolicy.class).maxQuantityPerOrder())
                         .isEqualTo(3));
     }
 
     @Test
     void BR10_limitAboveTheOrderCapStopsStartup() {
-        context.withPropertyValues("shop.catalog.max-quantity-per-order=11", "shop.catalog.max-images-per-variant=8")
+        context.withPropertyValues(
+                        "shop.catalog.max-quantity-per-order=11",
+                        "shop.catalog.min-images-per-variant=3",
+                        "shop.catalog.max-images-per-variant=8")
                 .run(ctx -> assertThat(ctx).hasFailed());
     }
 
     @Test
     void IMG04_imageCapComesFromConfiguration() {
-        context.withPropertyValues("shop.catalog.max-quantity-per-order=5", "shop.catalog.max-images-per-variant=6")
+        context.withPropertyValues(
+                        "shop.catalog.max-quantity-per-order=5",
+                        "shop.catalog.min-images-per-variant=3",
+                        "shop.catalog.max-images-per-variant=6")
                 .run(ctx -> assertThat(ctx.getBean(CatalogPolicy.class).maxImagesPerVariant())
                         .isEqualTo(6));
     }
 
-    /** Fewer than 3 would make every colourway unpublishable: CAT-20 asks for at least 3 images. */
+    /** A cap below the minimum would make every colourway unpublishable (CAT-20) and every image unremovable. */
     @Test
     void IMG04_anImageCapBelowThePublishingMinimumStopsStartup() {
-        context.withPropertyValues("shop.catalog.max-quantity-per-order=5", "shop.catalog.max-images-per-variant=2")
+        context.withPropertyValues(
+                        "shop.catalog.max-quantity-per-order=5",
+                        "shop.catalog.min-images-per-variant=3",
+                        "shop.catalog.max-images-per-variant=2")
                 .run(ctx -> assertThat(ctx).hasFailed());
+    }
+
+    @Test
+    void IMG08_theMinimumToKeepComesFromConfiguration() {
+        context.withPropertyValues(
+                        "shop.catalog.max-quantity-per-order=5",
+                        "shop.catalog.min-images-per-variant=4",
+                        "shop.catalog.max-images-per-variant=8")
+                .run(ctx -> assertThat(ctx.getBean(CatalogPolicy.class).minImagesPerVariant())
+                        .isEqualTo(4));
     }
 
     @Test

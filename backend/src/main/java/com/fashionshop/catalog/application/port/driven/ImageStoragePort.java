@@ -20,6 +20,12 @@ public interface ImageStoragePort {
      */
     void store(String key, ImageType type, ImageFile file);
 
+    /**
+     * IMG-08: deletes the file. Deleting a key that does not exist succeeds, so a retried delete is harmless.
+     * Fails with an unchecked exception if storage is unreachable.
+     */
+    void delete(String key);
+
     /** IMG-09: an address the storefront can load directly. */
     String publicUrl(String key);
 }

@@ -8,6 +8,7 @@ public enum CatalogErrorCode implements ErrorCode {
     PRODUCT_NOT_FOUND(ErrorCategory.NOT_FOUND),
     VARIANT_NOT_FOUND(ErrorCategory.NOT_FOUND),
     SKU_NOT_FOUND(ErrorCategory.NOT_FOUND),
+    IMAGE_NOT_FOUND(ErrorCategory.NOT_FOUND),
     /** The category named in the request body does not exist: the request is wrong, the URL is not. */
     CATEGORY_NOT_FOUND(ErrorCategory.RULE_VIOLATION),
     CATEGORY_NOT_LEAF(ErrorCategory.RULE_VIOLATION),
@@ -23,7 +24,8 @@ public enum CatalogErrorCode implements ErrorCode {
     SKU_NOT_REMOVABLE(ErrorCategory.RULE_VIOLATION),
     UNSUPPORTED_IMAGE(ErrorCategory.UNSUPPORTED_CONTENT),
     TOO_MANY_IMAGES(ErrorCategory.RULE_VIOLATION),
-    INVALID_IMAGE_ORDER(ErrorCategory.RULE_VIOLATION);
+    INVALID_IMAGE_ORDER(ErrorCategory.RULE_VIOLATION),
+    NOT_ENOUGH_IMAGES(ErrorCategory.RULE_VIOLATION);
 
     private final ErrorCategory category;
 
