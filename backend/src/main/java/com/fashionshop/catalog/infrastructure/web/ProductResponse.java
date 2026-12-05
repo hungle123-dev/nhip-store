@@ -1,12 +1,14 @@
 package com.fashionshop.catalog.infrastructure.web;
 
 import com.fashionshop.catalog.application.dto.ProductView;
+import com.fashionshop.catalog.application.dto.ProductView.ImageView;
 import com.fashionshop.catalog.application.dto.ProductView.PriceView;
 import com.fashionshop.catalog.application.dto.ProductView.SkuView;
 import com.fashionshop.catalog.application.dto.ProductView.VariantView;
 import com.fashionshop.shared.web.MoneyResponse;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /** The admin view of a product. Its version is not in the body: it travels as the {@code ETag} header. */
@@ -48,8 +50,14 @@ record ProductResponse(
 
     record CategoryResponse(String path, String name) {}
 
+    /** @param images in display order: the first is the main image, the second the hover image (IMG-07) */
     record VariantResponse(
-            String code, String colorName, ApiColorFamily colorFamily, PriceResponse price, List<SkuResponse> skus) {
+            String code,
+            String colorName,
+            ApiColorFamily colorFamily,
+            PriceResponse price,
+            List<SkuResponse> skus,
+            List<ImageResponse> images) {
 
         static VariantResponse of(VariantView v) {
             return new VariantResponse(
@@ -57,7 +65,16 @@ record ProductResponse(
                     v.colorName(),
                     ApiColorFamily.valueOf(v.colorFamily()),
                     PriceResponse.of(v.price()),
-                    v.skus().stream().map(SkuResponse::of).toList());
+                    v.skus().stream().map(SkuResponse::of).toList(),
+                    v.images().stream().map(ImageResponse::of).toList());
+        }
+    }
+
+    /** @param url the original file, loadable as is; resizing and WebP/AVIF are the storefront's job (IMG-09) */
+    record ImageResponse(UUID id, String url, String alt) {
+
+        static ImageResponse of(ImageView image) {
+            return new ImageResponse(image.id(), image.url(), image.alt());
         }
     }
 

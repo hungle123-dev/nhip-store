@@ -2,7 +2,9 @@ package com.fashionshop.catalog.domain.model;
 
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
+import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
 import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.valueobject.NewImage;
 import com.fashionshop.catalog.domain.valueobject.NewVariant;
 import com.fashionshop.catalog.domain.valueobject.SkuSpec;
 import com.fashionshop.catalog.domain.valueobject.VariantCode;
@@ -13,10 +15,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
- * A colourway of a product: its own code, price and (slice 2b) images (ADR-0003). Part of the
+ * A colourway of a product: its own code, price, sizes and images (ADR-0003). Part of the
  * {@link Product} aggregate; every change goes through the product, so mutators are package-private
  * (lesson G3.09 4.5).
  */
@@ -34,10 +37,17 @@ public final class Variant {
     private final Instant createdAt;
     private Instant updatedAt;
     private final List<Sku> skus;
+    private final List<ProductImage> images;
 
     @SuppressWarnings("checkstyle:ParameterNumber")
     private Variant(
-            VariantId id, NewVariant spec, int sortOrder, Instant createdAt, Instant updatedAt, List<Sku> skus) {
+            VariantId id,
+            NewVariant spec,
+            int sortOrder,
+            Instant createdAt,
+            Instant updatedAt,
+            List<Sku> skus,
+            List<ProductImage> images) {
         this.id = id;
         this.code = spec.code();
         this.colorName = spec.colorName();
@@ -48,20 +58,29 @@ public final class Variant {
         this.updatedAt = updatedAt;
         this.skus = new ArrayList<>(skus);
         this.skus.sort(SIZE_ORDER);
+        this.images = new ArrayList<>(images);
     }
 
     static Variant create(VariantId id, NewVariant spec, int sortOrder, Instant now) {
-        return new Variant(id, spec, sortOrder, now, now, List.of());
+        return new Variant(id, spec, sortOrder, now, now, List.of(), List.of());
     }
 
     /**
      * Rebuilds a stored colourway. For repository adapters only; new colourways go through
      * {@link Product#addVariant}.
+     *
+     * @param images in display order
      */
     @SuppressWarnings("checkstyle:ParameterNumber")
     public static Variant restore(
-            VariantId id, NewVariant spec, int sortOrder, Instant createdAt, Instant updatedAt, List<Sku> skus) {
-        return new Variant(id, spec, sortOrder, createdAt, updatedAt, skus);
+            VariantId id,
+            NewVariant spec,
+            int sortOrder,
+            Instant createdAt,
+            Instant updatedAt,
+            List<Sku> skus,
+            List<ProductImage> images) {
+        return new Variant(id, spec, sortOrder, createdAt, updatedAt, skus, images);
     }
 
     public VariantId id() {
@@ -101,6 +120,11 @@ public final class Variant {
         return List.copyOf(skus);
     }
 
+    /** Images in display order: the first is the main image, the second the hover image (IMG-07). */
+    public List<ProductImage> images() {
+        return List.copyOf(images);
+    }
+
     boolean hasColorName(String name) {
         return colorName.equalsIgnoreCase(name);
     }
@@ -138,6 +162,20 @@ public final class Variant {
         var sku = findSku(skuCode).orElseThrow(() -> CatalogItemNotFoundException.sku(skuCode));
         skus.remove(sku);
         this.updatedAt = now;
+    }
+
+    /** IMG-01, IMG-04: a new image goes last; a full colourway takes no more. */
+    ProductImage addImage(NewImage image, String alt, int maxImages, Instant now) {
+        if (images.size() >= maxImages) {
+            throw new CatalogRuleViolationException(
+                    CatalogErrorCode.TOO_MANY_IMAGES,
+                    "Phối màu " + code + " đã có đủ " + maxImages + " ảnh.",
+                    Map.of("variant", code.value(), "max", maxImages));
+        }
+        var added = ProductImage.create(image, alt, now);
+        images.add(added);
+        this.updatedAt = now;
+        return added;
     }
 
     private Optional<Sku> findSku(String skuCode) {

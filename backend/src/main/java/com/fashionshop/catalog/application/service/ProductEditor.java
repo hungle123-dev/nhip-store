@@ -4,6 +4,7 @@ import com.fashionshop.catalog.application.dto.PriceInput;
 import com.fashionshop.catalog.application.dto.ProductDetailsInput;
 import com.fashionshop.catalog.application.dto.ProductView;
 import com.fashionshop.catalog.application.port.driven.CategoryRepositoryPort;
+import com.fashionshop.catalog.application.port.driven.ImageStoragePort;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
@@ -35,13 +36,19 @@ class ProductEditor {
 
     private final ProductRepositoryPort products;
     private final CategoryRepositoryPort categories;
+    private final ImageStoragePort images;
     private final CatalogPolicy policy;
     private final Clock clock;
 
     ProductEditor(
-            ProductRepositoryPort products, CategoryRepositoryPort categories, CatalogPolicy policy, Clock clock) {
+            ProductRepositoryPort products,
+            CategoryRepositoryPort categories,
+            ImageStoragePort images,
+            CatalogPolicy policy,
+            Clock clock) {
         this.products = products;
         this.categories = categories;
+        this.images = images;
         this.policy = policy;
         this.clock = clock;
     }
@@ -62,7 +69,7 @@ class ProductEditor {
         var category = categories
                 .findById(product.categoryId())
                 .orElseThrow(() -> new IllegalStateException("Product " + product.id() + " has no category"));
-        return ProductView.from(product, category, clock.instant());
+        return ProductView.from(product, category, clock.instant(), images::publicUrl);
     }
 
     /** Turns what the admin typed into domain details: the category must exist and be a type, not a group. */

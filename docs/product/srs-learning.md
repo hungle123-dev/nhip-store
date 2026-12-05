@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.3 | [SRS](srs.md) v0.5 |
+| Đang review | 0.4 | [SRS](srs.md) v0.7 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -591,33 +591,46 @@ STAFF cần tra mã SKU để nhập kho, nên được đọc. STAFF không c�
 
 ## 3. Ảnh sản phẩm (IMG)
 
-### IMG-01 · Tải ảnh lên ⬜ 2b-3
+### IMG-01 · Tải ảnh lên ✅
 - **Bài:** G6.04 §5.1–5.2; G3.07 §4 (port cho lưu trữ); G3.10
-- **Học được:** đặt lưu trữ file sau một driven port, để đổi ổ đĩa local sang object storage không đụng tới application.
-- **Bẫy:** lưu ảnh dạng `bytea` trong PostgreSQL. Database phình to, backup chậm, và không đưa được lên CDN.
-- **Kiểm chứng:** viết ở slice 2b-3; quyết định ghi vào ADR lưu ảnh (Q-S2).
+- **Học được:** đặt lưu trữ file sau một driven port, để đổi ổ đĩa local sang object storage không đụng tới application; viết ADR có lựa chọn bị loại và điều kiện xem lại (ADR-0012).
+- **Bẫy:**
+  - lưu ảnh dạng `bytea` trong PostgreSQL: database phình to, backup chậm, và không đưa được lên CDN;
+  - kiểu `MultipartFile` của Spring đi vào use case: application phụ thuộc HTTP. Use case nhận `ImageFile` (cỡ và cách mở stream), web bọc `MultipartFile` lại;
+  - chọn công cụ thay R2 mà không kiểm còn tải được không: MinIO đã ngừng phát hành image Docker công khai (cuối 2025), `minio/minio` không kéo được nữa. Dùng `adobe/s3mock`, ghim phiên bản.
+- **Kiểm chứng:** `ProductImageRulesTest#IMG01_aNewImageGoesLastAndTheProductCountsAsChanged`, `AddImageServiceTest#IMG01_storesTheFileThenSavesTheProductWithTheImageLast`, `ProductImageApiIT#IMG01_imagesGoLastAndTheStorefrontCanLoadTheOriginal`
 
 <details><summary>Lưu file trước hay lưu dòng database trước?</summary>
 
 Đây là bài toán ghi hai nơi (G9.05 §2). Lưu file trước rồi mới lưu dòng: nếu bước sau hỏng thì chỉ còn một file mồ côi, dọn được bằng job. Làm ngược lại thì có dòng trỏ tới file không tồn tại.
+
+Nhưng luật của aggregate (đủ 8 ảnh chưa, `If-Match` còn đúng không) phải kiểm **trước** khi lưu file, nếu không mỗi request bị từ chối lại để lại một file mồ côi. Thứ tự trong `AddImageService`: nhận diện định dạng → kiểm phiên bản và luật → lưu file → lưu dòng. Đã thử đảo hai bước giữa: `AddImageServiceTest#IMG04_aFullColourwayStoresNothing` đỏ.
+</details>
+<details><summary>Test tích hợp không có R2 thì kiểm "đã lưu" bằng gì?</summary>
+
+Một dịch vụ nói API S3 chạy trong Testcontainers (S3Mock). Test hỏi thẳng bucket "có bao nhiêu file dưới `products/<id>/`", nên chứng minh được cả "request bị từ chối thì không có file nào". Giới hạn: S3Mock không kiểm access key và quyền, nên cấu hình sai của R2 chỉ lộ ra khi thử trên staging.
 </details>
 
-### IMG-02 · File quá 5 MB thì 413 ⬜ 2b-3
+### IMG-02 · File quá 5 MB thì 413 ✅
 - **Bài:** G8.05 §2.4; G4.01 §5
-- **Học được:** chặn kích thước ở biên (cấu hình multipart), trước khi đọc hết file vào bộ nhớ.
-- **Bẫy:** đọc cả file vào `byte[]` rồi mới kiểm. Kẻ tấn công gửi file 2 GB là hết RAM.
-- **Kiểm chứng:** viết ở slice 2b-3.
+- **Học được:** chặn kích thước ở biên (`spring.servlet.multipart.max-file-size`), trước khi code đọc file.
+- **Bẫy:**
+  - đọc cả file vào `byte[]` rồi mới kiểm. Kẻ tấn công gửi file 2 GB là hết RAM;
+  - server trả 413 rồi đóng kết nối trong lúc client còn gửi nốt phần file: client nhận "connection aborted" thay vì 413. Tomcat đóng kết nối sau 413 và không đọc tiếp phần còn lại nếu vượt `max-swallow-size`. Đặt `server.tomcat.max-swallow-size: 8MB` (lớn hơn giới hạn request 6 MB một chút) thì client nhận đúng 413. Đã thử bỏ dòng đó: test tích hợp đỏ với lỗi kết nối.
+- **Kiểm chứng:** `ProductImageApiIT#IMG02_aFileOver5MbIs413AndNothingIsStored`
 
 <details><summary>Vì sao kiểm kích thước ở cấu hình server mà không ở code?</summary>
 
 Khi request tới code thì file đã được đọc. Giới hạn ở tầng nhận request mới chặn được trước khi tốn tài nguyên.
 </details>
 
-### IMG-03 · Chỉ nhận JPEG, PNG, WebP ⬜ 2b-3
+### IMG-03 · Chỉ nhận JPEG, PNG, WebP ✅
 - **Bài:** G8.05 §2.2; G8.01 §6.5
-- **Học được:** nhận diện loại file bằng magic bytes theo allowlist.
-- **Bẫy:** tin phần mở rộng `.jpg` hoặc header `Content-Type`. Cả hai do client tự đặt.
-- **Kiểm chứng:** viết ở slice 2b-3.
+- **Học được:** nhận diện loại file bằng magic bytes theo allowlist (`ImageType.detect`, 12 byte đầu); lưu file với `Content-Type` lấy từ loại đã nhận diện.
+- **Bẫy:**
+  - tin phần mở rộng `.jpg` hoặc header `Content-Type`. Cả hai do client tự đặt;
+  - WebP chỉ kiểm `RIFF` ở đầu: file âm thanh WAV cũng bắt đầu bằng `RIFF`. Phải kiểm thêm `WEBP` ở byte 8.
+- **Kiểm chứng:** `ImageTypeTest`, `AddImageServiceTest#IMG03_aFileThatIsNotAnImageIsRefusedBeforeAnythingIsStored`, `ProductImageAdminControllerTest#IMG03_contentThatIsNotAnImageIs415WithItsCode`, `ProductImageApiIT#IMG03_aPageDisguisedAsAPngIs415AndNothingIsStored`
 
 <details><summary>Vì sao allowlist mà không blocklist?</summary>
 
@@ -628,31 +641,33 @@ Blocklist phải liệt kê mọi loại nguy hiểm và luôn thiếu một lo�
 Tải lên một file HTML/SVG có script với nhãn `image/png`. Nếu file được phục vụ lại cùng domain, đó là stored XSS.
 </details>
 
-### IMG-04 · Tối đa 8 ảnh ⬜ 2b-3
+### IMG-04 · Tối đa 8 ảnh ✅
 - **Bài:** G8.05 §2.4; G3.09 §4
-- **Học được:** đặt giới hạn số lượng trong aggregate, vừa là luật nghiệp vụ vừa là giới hạn tài nguyên.
-- **Kiểm chứng:** viết ở slice 2b-3.
+- **Học được:** đặt giới hạn số lượng trong aggregate, vừa là luật nghiệp vụ vừa là giới hạn tài nguyên; đưa giá trị ⚙ vào `CatalogPolicy` và chặn cấu hình vô lý lúc khởi động.
+- **Bẫy:** cho phép cấu hình trần dưới 3: không phối màu nào đủ ảnh để đăng bán (CAT-20). `CatalogProperties` đặt `@Min(3)`.
+- **Kiểm chứng:** `ProductImageRulesTest#IMG04_aColourwayTakesAtMostEightImages`, `AddImageServiceTest#IMG04_aFullColourwayStoresNothing`, `CatalogPropertiesTest#IMG04_anImageCapBelowThePublishingMinimumStopsStartup`
 
 <details><summary>Hai request tải ảnh thứ 8 cùng lúc thì sao?</summary>
 
 Cả hai cùng thấy 7 ảnh. Optimistic lock trên phiên bản sản phẩm (IMG-10) chặn request thứ hai bằng 412.
 </details>
 
-### IMG-05 · Alt text ⬜ 2b-3
+### IMG-05 · Alt text ✅
 - **Bài:** G3.09 §10.2
 - **Học được:** đặt giá trị mặc định có nghĩa trong domain thay vì để trống.
-- **Kiểm chứng:** viết ở slice 2b-3.
+- **Bẫy:** ghép "tên – màu" mà quên giới hạn: tên sản phẩm dài thì alt mặc định vượt 150 ký tự và database từ chối. Domain cắt xuống 150.
+- **Kiểm chứng:** `ProductImageRulesTest#IMG05_withoutAltTheImageIsDescribedAsProductAndColour`, `ProductImageRulesTest#IMG05_aDefaultAltNeverExceeds150Characters`, `ProductImageAdminControllerTest#IMG05_anAltLongerThan150CharactersIs400`
 
 <details><summary>Vì sao bắt buộc có alt?</summary>
 
 Trình đọc màn hình dùng alt để đọc cho người khiếm thị (NFR-08). Alt cũng giúp tìm kiếm ảnh. Alt mặc định "tên – màu" tốt hơn alt rỗng.
 </details>
 
-### IMG-06 · Đổi thứ tự ảnh ⬜ 2b-3
+### IMG-06 · Đổi thứ tự ảnh ⬜ 2b-3c
 - **Bài:** G4.01 §3, §4; G5.01 §5.4
 - **Học được:** thiết kế thao tác "đặt lại cả thứ tự" idempotent, kiểm danh sách đầu vào là một hoán vị đúng.
 - **Bẫy:** API "chuyển ảnh X lên một bậc". Gửi lại là chuyển thêm một bậc nữa.
-- **Kiểm chứng:** viết ở slice 2b-3.
+- **Kiểm chứng:** viết ở slice 2b-3c. Bảng đã sẵn sàng: `ux_product_images_variant_position` là `DEFERRABLE INITIALLY DEFERRED`, vì đổi chỗ hai ảnh là cập nhật từng dòng một, giữa chừng hai dòng trùng vị trí.
 
 <details><summary>Vì sao gửi cả danh sách ID mà không gửi "ảnh X sang vị trí 3"?</summary>
 
@@ -663,41 +678,43 @@ Danh sách đầy đủ là idempotent: gửi hai lần ra cùng kết quả. L�
 Cùng số phần tử, không trùng, và tập ID bằng tập ID hiện có. Ba trường hợp biên cần test: thiếu, thừa, trùng.
 </details>
 
-### IMG-07 · Ảnh chính và ảnh rê chuột ⬜ 2b-3
+### IMG-07 · Ảnh chính và ảnh rê chuột ⬜ 2b-3c
 - **Bài:** G0.17 §5 (mỗi sự thật một chỗ)
 - **Học được:** suy vai trò của ảnh từ vị trí thay vì lưu thêm cờ.
-- **Kiểm chứng:** viết ở slice 2b-3.
+- **Kiểm chứng:** viết ở slice 2b-3c.
 
 <details><summary>Vì sao không lưu cờ <code>is_primary</code>?</summary>
 
 Cờ và thứ tự có thể lệch nhau (hai ảnh cùng là chính, hoặc không ảnh nào). Suy từ vị trí thì không thể lệch.
 </details>
 
-### IMG-08 · Không xóa ảnh xuống dưới 3 khi đang bán ⬜ 2b-3
+### IMG-08 · Không xóa ảnh xuống dưới 3 khi đang bán ⬜ 2b-3c
 - **Bài:** G3.09 §4.1; G0.03 §6
 - **Học được:** giữ bất biến của trạng thái `ACTIVE` sau mọi thao tác, không chỉ lúc đăng bán.
 - **Bẫy:** chỉ kiểm điều kiện lúc đăng bán, rồi cho xóa ảnh tùy ý sau đó.
-- **Kiểm chứng:** viết ở slice 2b-3.
+- **Kiểm chứng:** viết ở slice 2b-3c.
 
 <details><summary>Vì sao luật này cùng gốc với CAT-20?</summary>
 
 CAT-20 kiểm lúc bước vào `ACTIVE`; IMG-08 giữ điều đó trong suốt thời gian ở `ACTIVE`. Một bất biến phải đúng ở mọi thời điểm, không chỉ ở cửa vào.
 </details>
 
-### IMG-09 · Trả URL ảnh gốc ⬜ 2b-3
+### IMG-09 · Trả URL ảnh gốc ✅
 - **Bài:** G6.04 §5.3; G9.01 §7
-- **Học được:** tách "lưu ảnh" khỏi "phục vụ ảnh": backend trả URL, CDN hoặc storefront lo đổi định dạng và kích thước.
-- **Kiểm chứng:** viết ở slice 2b-3.
+- **Học được:** tách "lưu ảnh" khỏi "phục vụ ảnh": backend trả URL, CDN hoặc storefront lo đổi định dạng và kích thước. Key không bao giờ đổi nội dung (mỗi lần tải là một ID mới), nên ghi `Cache-Control: public, max-age=31536000, immutable`.
+- **Làm khác bài:** G6.04 §5.3 dùng bucket riêng tư và presigned URL cho vé PDF. Ảnh sản phẩm là nội dung công khai, và URL ký có hạn thì CDN không cache được, nên bucket cho đọc công khai (ADR-0012).
+- **Kiểm chứng:** `ProductImageApiIT#IMG01_imagesGoLastAndTheStorefrontCanLoadTheOriginal` (tải URL về được, đúng nội dung, đúng `Content-Type` và `Cache-Control`)
 
 <details><summary>Vì sao không để backend tạo sẵn ảnh nhiều kích thước?</summary>
 
 Mỗi thiết kế giao diện mới cần một kích thước mới. Đổi kích thước lúc phục vụ (có cache) linh hoạt hơn và không phải xử lý lại toàn bộ ảnh cũ.
 </details>
 
-### IMG-10 · Ảnh cũng theo phiên bản sản phẩm ⬜ 2b-3
+### IMG-10 · Ảnh cũng theo phiên bản sản phẩm 🟡 2b-3c
 - **Bài:** G4.07 §5.6; G3.09 §6.2
 - **Học được:** áp lại cơ chế ETag/If-Match cho tài nguyên con.
-- **Kiểm chứng:** viết ở slice 2b-3.
+- **Bẫy:** kiểm phiên bản sau khi đã lưu file: request cũ bị 412 nhưng file vẫn nằm trong bucket. Kiểm trước, lưu sau.
+- **Kiểm chứng:** thêm ảnh: `AddImageServiceTest#IMG10_anOutdatedVersionStoresNothing`, `ProductImageAdminControllerTest#IMG10_withoutIfMatchIs428`, `ProductImageApiIT#IMG10_anUploadAgainstAnOutdatedETagIs412AndNothingIsStored`. Xóa và đổi thứ tự: slice 2b-3c.
 
 <details><summary>Ảnh là file, sao phải tăng phiên bản sản phẩm?</summary>
 
@@ -1164,6 +1181,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.4 | Slice 2b-3a và 2b-3b: hoàn tất thẻ IMG-01 → IMG-05, IMG-09 (test thật, bẫy rút ra khi làm: MinIO ngừng phát hành image, Tomcat cắt kết nối sau 413, WebP và WAV cùng `RIFF`); IMG-10 làm một nửa; IMG-06 → IMG-08 dời sang 2b-3c | Thẻ phải khớp với code đã viết |
 | 0.3 | Slice 2b-2: viết lại thẻ CAT-24 với số đo `EXPLAIN ANALYZE`; thêm thẻ CAT-28, CAT-29 | SRS v0.5 tách hai yêu cầu mới |
 | 0.2 | Slice 2b-1: hoàn tất thẻ CAT-26, CAT-27, GEN-08 (test thật, bẫy và câu hỏi rút ra khi làm); ghi slice con 2b-1 → 2b-4 vào tiêu đề thẻ | Thẻ phải khớp với code đã viết |
 | 0.1 | Bản đầu: một thẻ cho mỗi ID còn hiệu lực trong SRS v0.3 | Mỗi slice gom nhiều bài học; theo từng ID thì biết đúng bài nào gắn với việc nào |

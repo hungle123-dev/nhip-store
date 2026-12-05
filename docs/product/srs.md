@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.6 | Tách slice 2b-3 thành 2b-3a (nơi lưu ảnh, ADR-0012), 2b-3b (tải ảnh lên), 2b-3c (đổi thứ tự, xóa) | 10 ID ảnh cùng ADR, adapter lưu trữ và test tích hợp quá lớn cho một PR |
+| Đang review | 0.7 | Slice 2b-3b: tải ảnh lên (IMG-01 → IMG-05, IMG-09 ✅; IMG-10 một nửa) | Thêm ảnh xong; đổi thứ tự và xóa ở 2b-3c |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -184,16 +184,16 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 
 | ID | Yêu cầu | Nguồn | Kiểm chứng | TT |
 |---|---|---|---|---|
-| IMG-01 | **Khi** quản trị viên tải ảnh lên cho một phối màu, hệ thống phải lưu file gốc và thêm ảnh vào cuối danh sách ảnh của phối màu đó. | BR-63 | — | 🟡 2b-3b |
-| IMG-02 | **Nếu** file lớn hơn 5 MB, **thì** hệ thống phải từ chối với 413 trước khi lưu. | BR-63 | — | 🟡 2b-3b |
-| IMG-03 | **Nếu** nội dung file không phải JPEG, PNG hoặc WebP (kiểm tra bằng nội dung file, không tin phần mở rộng hay `Content-Type`), **thì** hệ thống phải từ chối với 415 `UNSUPPORTED_IMAGE`. | BR-63, NFR-06 | — | 🟡 2b-3b |
-| IMG-04 | **Nếu** phối màu đã có ⚙8 ảnh, **thì** hệ thống phải từ chối ảnh mới với 422 `TOO_MANY_IMAGES`. | BR-63 | — | 🟡 2b-3b |
-| IMG-05 | Mỗi ảnh phải có văn bản thay thế (alt) 1–150 ký tự; bỏ trống thì hệ thống tự đặt `"<tên sản phẩm> – <tên màu>"`. | NFR-08 | — | 🟡 2b-3b |
+| IMG-01 | **Khi** quản trị viên tải ảnh lên cho một phối màu, hệ thống phải lưu file gốc và thêm ảnh vào cuối danh sách ảnh của phối màu đó. | BR-63 | `ProductImageRulesTest#IMG01_aNewImageGoesLastAndTheProductCountsAsChanged`, `AddImageServiceTest#IMG01_storesTheFileThenSavesTheProductWithTheImageLast`, `ProductImageApiIT#IMG01_imagesGoLastAndTheStorefrontCanLoadTheOriginal` | ✅ |
+| IMG-02 | **Nếu** file lớn hơn 5 MB, **thì** hệ thống phải từ chối với 413 trước khi lưu. | BR-63 | `ProductImageApiIT#IMG02_aFileOver5MbIs413AndNothingIsStored` | ✅ |
+| IMG-03 | **Nếu** nội dung file không phải JPEG, PNG hoặc WebP (kiểm tra bằng nội dung file, không tin phần mở rộng hay `Content-Type`), **thì** hệ thống phải từ chối với 415 `UNSUPPORTED_IMAGE`. | BR-63, NFR-06 | `ImageTypeTest`, `AddImageServiceTest#IMG03_aFileThatIsNotAnImageIsRefusedBeforeAnythingIsStored`, `ProductImageAdminControllerTest#IMG03_contentThatIsNotAnImageIs415WithItsCode`, `ProductImageApiIT#IMG03_aPageDisguisedAsAPngIs415AndNothingIsStored` | ✅ |
+| IMG-04 | **Nếu** phối màu đã có ⚙8 ảnh, **thì** hệ thống phải từ chối ảnh mới với 422 `TOO_MANY_IMAGES`. | BR-63 | `ProductImageRulesTest#IMG04_aColourwayTakesAtMostEightImages`, `AddImageServiceTest#IMG04_aFullColourwayStoresNothing`, `CatalogPropertiesTest#IMG04_anImageCapBelowThePublishingMinimumStopsStartup` | ✅ |
+| IMG-05 | Mỗi ảnh phải có văn bản thay thế (alt) 1–150 ký tự; bỏ trống thì hệ thống tự đặt `"<tên sản phẩm> – <tên màu>"`. | NFR-08 | `ProductImageRulesTest#IMG05_withoutAltTheImageIsDescribedAsProductAndColour`, `ProductImageRulesTest#IMG05_aDefaultAltNeverExceeds150Characters`, `ProductImageAdminControllerTest#IMG05_anAltLongerThan150CharactersIs400` | ✅ |
 | IMG-06 | Quản trị viên phải đổi được thứ tự ảnh của một phối màu bằng cách gửi danh sách ID theo thứ tự mới. **Nếu** danh sách thiếu, thừa hoặc trùng ID, **thì** hệ thống phải từ chối với 422 và giữ thứ tự cũ. | BR-63 | — | ⬜ 2b-3c |
 | IMG-07 | Hệ thống phải coi ảnh thứ nhất là ảnh chính (thẻ sản phẩm, chia sẻ) và ảnh thứ hai là ảnh khi rê chuột. | BR-63, US-04 | — | ⬜ 2b-3c |
 | IMG-08 | **Nếu** việc xóa ảnh làm một phối màu của sản phẩm `ACTIVE` còn ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_ENOUGH_IMAGES`. | BR-63, Q-S1 | — | ⬜ 2b-3c |
-| IMG-09 | Hệ thống phải trả URL ảnh gốc mà storefront dùng được trực tiếp; việc đổi sang WebP/AVIF và đổi kích thước là việc của storefront. | BR-63 | — | 🟡 2b-3b |
-| IMG-10 | Thêm, xóa, đổi thứ tự ảnh phải tuân theo GEN-09 → GEN-11 (phiên bản của sản phẩm). | Kiến trúc §9 | — | 🟡 2b-3b |
+| IMG-09 | Hệ thống phải trả URL ảnh gốc mà storefront dùng được trực tiếp; việc đổi sang WebP/AVIF và đổi kích thước là việc của storefront. | BR-63 | `ProductImageApiIT#IMG01_imagesGoLastAndTheStorefrontCanLoadTheOriginal` | ✅ |
+| IMG-10 | Thêm, xóa, đổi thứ tự ảnh phải tuân theo GEN-09 → GEN-11 (phiên bản của sản phẩm). | Kiến trúc §9 | Thêm ảnh: `AddImageServiceTest#IMG10_anOutdatedVersionStoresNothing`, `ProductImageAdminControllerTest#IMG10_withoutIfMatchIs428`, `ProductImageApiIT#IMG10_anUploadAgainstAnOutdatedETagIs412AndNothingIsStored`. Xóa, đổi thứ tự: 2b-3c | 🟡 2b-3c |
 
 ---
 
@@ -347,7 +347,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Story | Yêu cầu SRS | Đã có test |
 |---|---|---|
-| US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 24 / 38 |
+| US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 30 / 38 |
 | US-23 | INV-01 → INV-10 | 0 / 10 |
 | US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 2 / 9 |
 | US-06 | PDP-01, PDP-02 | 0 / 2 |
@@ -359,6 +359,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.7 | Slice 2b-3b: IMG-01 → IMG-05, IMG-09 ✅; IMG-10 🟡 (thêm ảnh xong, còn xóa và đổi thứ tự ở 2b-3c) | Slice tải ảnh lên đã có test |
 | 0.6 | Tách slice 2b-3 thành 2b-3a (ADR-0012 và adapter lưu trữ), 2b-3b (tải ảnh lên), 2b-3c (đổi thứ tự, xóa); IMG-01 → IMG-05, IMG-09, IMG-10 chuyển 🟡 | Làm cả 10 ID trong một PR ra khoảng 850 dòng code chính |
 | 0.5 | Viết lại CAT-24 (thứ tự, nội dung mỗi dòng); tách hai yêu cầu mới CAT-28 (lọc theo nhiều trạng thái) và CAT-29 (tìm theo tên hoặc slug, không phân biệt hoa thường và dấu); thêm ví dụ. Slice 2b-2: CAT-24, CAT-28, CAT-29 ✅ | Câu cũ chưa đủ để viết test; gộp ba ý vào một câu thì không đơn nhất (G2.04) |
 | 0.4 | Chốt Q-S1 (điều kiện đăng bán) và Q-S2 (ảnh đi qua backend); tách slice 2b thành 2b-1 → 2b-4, mỗi phần một PR. Slice 2b-1: CAT-26, CAT-27, GEN-08 ✅ | Slice 2b có khoảng 20 ID, quá lớn cho một lần review |

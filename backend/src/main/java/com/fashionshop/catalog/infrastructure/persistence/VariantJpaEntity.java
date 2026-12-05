@@ -51,6 +51,11 @@ class VariantJpaEntity {
     @OrderBy("sizeOrder, sizeLabel")
     private List<SkuJpaEntity> skus = new ArrayList<>();
 
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "variant_id", nullable = false, updatable = false)
+    @OrderBy("position")
+    private List<ProductImageJpaEntity> images = new ArrayList<>();
+
     /** For JPA. */
     protected VariantJpaEntity() {}
 
@@ -147,5 +152,9 @@ class VariantJpaEntity {
 
     List<SkuJpaEntity> getSkus() {
         return skus;
+    }
+
+    List<ProductImageJpaEntity> getImages() {
+        return images;
     }
 }

@@ -1,9 +1,12 @@
 package com.fashionshop.catalog.infrastructure.persistence;
 
 import com.fashionshop.catalog.domain.model.Product;
+import com.fashionshop.catalog.domain.model.ProductImage;
 import com.fashionshop.catalog.domain.model.Sku;
 import com.fashionshop.catalog.domain.model.Variant;
 import com.fashionshop.catalog.domain.valueobject.CategoryId;
+import com.fashionshop.catalog.domain.valueobject.ImageId;
+import com.fashionshop.catalog.domain.valueobject.ImageType;
 import com.fashionshop.catalog.domain.valueobject.NewVariant;
 import com.fashionshop.catalog.domain.valueobject.ProductDetails;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
@@ -14,6 +17,7 @@ import com.fashionshop.catalog.domain.valueobject.VariantCode;
 import com.fashionshop.catalog.domain.valueobject.VariantId;
 import com.fashionshop.catalog.domain.valueobject.VariantPrice;
 import com.fashionshop.shared.domain.SkuId;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,8 +60,21 @@ class ProductMapper {
         var price = new VariantPrice(e.getListPrice(), e.getSalePrice(), e.getSaleStartsAt(), e.getSaleEndsAt());
         var spec = new NewVariant(new VariantCode(e.getCode()), e.getColorName(), e.getColorFamily(), price);
         var skus = e.getSkus().stream().map(ProductMapper::sku).toList();
+        var images = e.getImages().stream().map(ProductMapper::image).toList();
         return Variant.restore(
-                new VariantId(e.getId()), spec, e.getSortOrder(), e.getCreatedAt(), e.getUpdatedAt(), skus);
+                new VariantId(e.getId()), spec, e.getSortOrder(), e.getCreatedAt(), e.getUpdatedAt(), skus, images);
+    }
+
+    private static ProductImage image(ProductImageJpaEntity e) {
+        return ProductImage.restore(
+                new ImageId(e.getId()), imageType(e.getMediaType()), e.getStorageKey(), e.getAlt(), e.getCreatedAt());
+    }
+
+    private static ImageType imageType(String mediaType) {
+        return Arrays.stream(ImageType.values())
+                .filter(type -> type.mediaType().equals(mediaType))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Unknown stored media type " + mediaType));
     }
 
     private static Sku sku(SkuJpaEntity e) {
@@ -111,6 +128,27 @@ class ProductMapper {
         row.setCreatedAt(variant.createdAt());
         row.setUpdatedAt(variant.updatedAt());
         syncSkus(variant.skus(), row.getSkus());
+        syncImages(variant.images(), row.getImages());
+    }
+
+    /** The position column is the index in the domain list (IMG-07). */
+    private static void syncImages(List<ProductImage> images, List<ProductImageJpaEntity> rows) {
+        var byId = index(rows, ProductImageJpaEntity::getId);
+        for (int position = 0; position < images.size(); position++) {
+            var image = images.get(position);
+            var row = byId.get(image.id().value());
+            if (row == null) {
+                row = new ProductImageJpaEntity(image.id().value());
+                rows.add(row);
+            }
+            row.setPosition(position);
+            row.setMediaType(image.type().mediaType());
+            row.setStorageKey(image.storageKey());
+            row.setAlt(image.alt());
+            row.setCreatedAt(image.createdAt());
+        }
+        Set<UUID> kept = images.stream().map(i -> i.id().value()).collect(Collectors.toSet());
+        rows.removeIf(row -> !kept.contains(row.getId()));
     }
 
     private static void syncSkus(List<Sku> skus, List<SkuJpaEntity> rows) {

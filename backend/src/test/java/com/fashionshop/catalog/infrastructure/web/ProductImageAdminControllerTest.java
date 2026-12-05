@@ -1,0 +1,134 @@
+package com.fashionshop.catalog.infrastructure.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+import com.fashionshop.catalog.application.dto.AddImageCommand;
+import com.fashionshop.catalog.application.dto.ProductView;
+import com.fashionshop.catalog.application.port.driving.AddImageUseCase;
+import com.fashionshop.catalog.domain.TestImages;
+import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
+import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.shared.security.SecurityConfigTestAccess;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+/** The HTTP contract of image upload; the use case is mocked (its rules: AddImageServiceTest). */
+@WebMvcTest(ProductImageAdminController.class)
+@Import(SecurityConfigTestAccess.class)
+@WithMockUser(roles = "ADMIN")
+class ProductImageAdminControllerTest {
+
+    private static final UUID PRODUCT = UUID.randomUUID();
+    private static final String IMAGES = "/api/v1/admin/products/" + PRODUCT + "/variants/NR-WHT/images";
+    private static final Instant NOW = Instant.parse("2026-12-05T03:00:00Z");
+
+    @Autowired
+    MockMvcTester mvc;
+
+    @MockitoBean
+    AddImageUseCase addImage;
+
+    @Test
+    void IMG01_passesTheFileAndAltOnAndAnswers201WithTheNewETag() throws Exception {
+        given(addImage.execute(any())).willReturn(view(4));
+        var file = new MockMultipartFile("file", "shoe.png", "image/png", TestImages.png());
+
+        var result = mvc.post()
+                .uri(IMAGES)
+                .multipart()
+                .file(file)
+                .param("alt", "Mặt bên")
+                .header(HttpHeaders.IF_MATCH, "\"3\"")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.CREATED).hasHeader(HttpHeaders.ETAG, "\"4\"");
+        var command = ArgumentCaptor.forClass(AddImageCommand.class);
+        verify(addImage).execute(command.capture());
+        assertThat(command.getValue().expectedVersion()).isEqualTo(3);
+        assertThat(command.getValue().code()).isEqualTo("NR-WHT");
+        assertThat(command.getValue().alt()).isEqualTo("Mặt bên");
+        assertThat(command.getValue().file().size()).isEqualTo(TestImages.png().length);
+        try (var in = command.getValue().file().open()) {
+            assertThat(in.readAllBytes()).isEqualTo(TestImages.png());
+        }
+    }
+
+    @Test
+    void IMG10_withoutIfMatchIs428() {
+        var result = mvc.post()
+                .uri(IMAGES)
+                .multipart()
+                .file(new MockMultipartFile("file", TestImages.png()))
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.PRECONDITION_REQUIRED);
+        verifyNoInteractions(addImage);
+    }
+
+    @Test
+    void IMG05_anAltLongerThan150CharactersIs400() {
+        var result = mvc.post()
+                .uri(IMAGES)
+                .multipart()
+                .file(new MockMultipartFile("file", TestImages.png()))
+                .param("alt", "a".repeat(151))
+                .header(HttpHeaders.IF_MATCH, "\"0\"")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(addImage);
+    }
+
+    @Test
+    void IMG03_contentThatIsNotAnImageIs415WithItsCode() {
+        given(addImage.execute(any()))
+                .willThrow(new CatalogRuleViolationException(CatalogErrorCode.UNSUPPORTED_IMAGE, "no", Map.of()));
+
+        var result = mvc.post()
+                .uri(IMAGES)
+                .multipart()
+                .file(new MockMultipartFile("file", "shoe.png", "image/png", TestImages.html()))
+                .header(HttpHeaders.IF_MATCH, "\"0\"")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("UNSUPPORTED_IMAGE");
+    }
+
+    private static ProductView view(long version) {
+        return new ProductView(
+                PRODUCT,
+                "nhip-run",
+                "Giày chạy bộ Nhịp Run",
+                "",
+                "Lưới",
+                "Giặt tay",
+                new ProductView.CategoryView("giay/chay-bo", "Chạy bộ"),
+                "UNISEX",
+                null,
+                "DRAFT",
+                5,
+                false,
+                List.of(),
+                version,
+                NOW,
+                NOW);
+    }
+}

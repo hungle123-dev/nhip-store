@@ -31,12 +31,22 @@ spring:
         schema-initialization:
           enabled: false # owned by Flyway
       republish-outstanding-events-on-restart: false # the worker profile turns this on
+  servlet:
+    multipart:
+      # IMG-02: a larger upload is refused with 413 while it is being received, before any code reads it
+      # (lesson G8.05 2.4). The request may carry an alt text next to the file, hence the extra room.
+      max-file-size: 5MB
+      max-request-size: 6MB
   jackson:
     # API rule: absent values are omitted, never sent as null (docs/engineering/coding-conventions.md 3).
     default-property-inclusion: non_null
 
 server:
   port: ${PORT:8080}
+  tomcat:
+    # After refusing an oversized upload (IMG-02), Tomcat reads and drops what the client is still sending, up
+    # to this much, so the client gets the 413 instead of a reset connection. A little above the 6MB request cap.
+    max-swallow-size: 8MB
   shutdown: graceful
   forward-headers-strategy: native
   error:
@@ -62,6 +72,7 @@ springdoc:
 shop:
   catalog:
     max-quantity-per-order: 5 # BR-10 ⚙5
+    max-images-per-variant: 8 # BR-63 ⚙8
   storage: # product images, ADR-0012 (R2 in production)
     endpoint: ${STORAGE_ENDPOINT}
     region: ${STORAGE_REGION}

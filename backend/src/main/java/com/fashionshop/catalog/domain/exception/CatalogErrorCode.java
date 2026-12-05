@@ -21,7 +21,8 @@ public enum CatalogErrorCode implements ErrorCode {
     QUANTITY_LIMIT_OUT_OF_RANGE(ErrorCategory.RULE_VIOLATION),
     SLUG_LOCKED(ErrorCategory.RULE_VIOLATION),
     SKU_NOT_REMOVABLE(ErrorCategory.RULE_VIOLATION),
-    UNSUPPORTED_IMAGE(ErrorCategory.UNSUPPORTED_CONTENT);
+    UNSUPPORTED_IMAGE(ErrorCategory.UNSUPPORTED_CONTENT),
+    TOO_MANY_IMAGES(ErrorCategory.RULE_VIOLATION);
 
     private final ErrorCategory category;
 

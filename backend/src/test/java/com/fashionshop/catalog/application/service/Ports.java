@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import com.fashionshop.catalog.application.dto.PriceInput;
 import com.fashionshop.catalog.application.dto.ProductDetailsInput;
 import com.fashionshop.catalog.application.port.driven.CategoryRepositoryPort;
+import com.fashionshop.catalog.application.port.driven.ImageStoragePort;
 import com.fashionshop.catalog.application.port.driven.ProductListPort;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.domain.CatalogFixtures;
@@ -27,14 +28,16 @@ final class Ports {
     final ProductRepositoryPort products = mock(ProductRepositoryPort.class);
     final CategoryRepositoryPort categories = mock(CategoryRepositoryPort.class);
     final ProductListPort productList = mock(ProductListPort.class);
+    final ImageStoragePort images = mock(ImageStoragePort.class);
     final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-    final ProductEditor editor = new ProductEditor(products, categories, POLICY, clock);
+    final ProductEditor editor = new ProductEditor(products, categories, images, POLICY, clock);
     final Category runningShoes = CatalogFixtures.runningShoes();
 
     Ports() {
         given(categories.findByPath(any())).willReturn(Optional.of(runningShoes));
         given(categories.findById(any())).willReturn(Optional.of(runningShoes));
         given(products.save(any())).willAnswer(call -> call.getArgument(0));
+        given(images.publicUrl(any())).willAnswer(call -> "https://img.test/" + call.getArgument(0));
     }
 
     /** Puts {@code product} in the mocked store, as if an earlier request had saved it. */

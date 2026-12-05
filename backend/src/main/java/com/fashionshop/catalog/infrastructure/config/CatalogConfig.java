@@ -12,6 +12,6 @@ class CatalogConfig {
     /** The domain sees plain values, never Spring's configuration types. */
     @Bean
     CatalogPolicy catalogPolicy(CatalogProperties properties) {
-        return new CatalogPolicy(properties.maxQuantityPerOrder());
+        return new CatalogPolicy(properties.maxQuantityPerOrder(), properties.maxImagesPerVariant());
     }
 }
