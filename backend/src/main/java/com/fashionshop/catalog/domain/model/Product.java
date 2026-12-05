@@ -45,7 +45,6 @@ public final class Product {
     private final long version;
     private final List<Variant> variants;
 
-    @SuppressWarnings("checkstyle:ParameterNumber")
     private Product(
             ProductId id,
             ProductDetails details,
@@ -99,10 +98,7 @@ public final class Product {
 
     public Variant addVariant(VariantId variantId, NewVariant spec, Instant now) {
         if (variants.stream().anyMatch(v -> v.code().equals(spec.code()))) {
-            throw new IdentifierTakenException(
-                    CatalogErrorCode.VARIANT_CODE_TAKEN,
-                    "Mã phối màu " + spec.code() + " đã được dùng.",
-                    spec.code().value());
+            throw IdentifierTakenException.variantCode(spec.code());
         }
         ensureColorIsFree(spec.colorName(), null);
         var variant = Variant.create(variantId, spec, variants.size(), now);
@@ -127,7 +123,7 @@ public final class Product {
     public Sku addSku(VariantCode code, SkuId skuId, SkuSpec spec, Instant now) {
         var gtin = spec.gtin();
         if (gtin != null && variants.stream().anyMatch(v -> v.hasGtin(gtin))) {
-            throw new IdentifierTakenException(CatalogErrorCode.GTIN_TAKEN, "Mã vạch " + gtin + " đã được dùng.", gtin);
+            throw IdentifierTakenException.gtin(gtin);
         }
         var sku = variant(code).addSku(skuId, spec, now);
         touch(now);

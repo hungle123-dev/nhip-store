@@ -43,7 +43,6 @@ public final class Variant {
     private final List<Sku> skus;
     private final List<ProductImage> images;
 
-    @SuppressWarnings("checkstyle:ParameterNumber")
     private Variant(
             VariantId id,
             NewVariant spec,

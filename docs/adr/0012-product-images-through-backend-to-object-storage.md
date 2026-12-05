@@ -46,6 +46,7 @@ Chọn **(4)**.
   3. Thêm ảnh vào aggregate và lưu dòng database.
 
   Theo bài G9.05 §2, không có thứ tự nào an toàn tuyệt đối khi ghi hai nơi. Thứ tự này chỉ để lại **file mồ côi** khi bước 3 hỏng: không ai thấy file đó và dọn được. Làm ngược lại thì có dòng trỏ tới file không tồn tại, và khách thấy ảnh vỡ.
+- **Ngoại lệ có chủ đích với coding-conventions mục 111** ("không gọi ra ngoài bên trong transaction DB"): bước 2 chạy trong transaction của use case, vì bước 1 phải kiểm trên dữ liệu vừa đọc. Trong lúc ghi file, request giữ một kết nối database. Chấp nhận được vì người tải ảnh chỉ là vài admin, vài chục ảnh mỗi ngày. Để kết nối không bị giữ vô hạn, S3 client có giới hạn thời gian: 2 giây để mở kết nối, 15 giây mỗi lần thử, 30 giây cho cả lời gọi, kèm chính sách retry chuẩn của SDK (`StorageConfig`, `StorageConfigTest`). Nếu khách cũng được tải ảnh lên thì xem lại ngoại lệ này (mục "Khi nào nên xem lại").
 - **Không làm ở backend:** đổi định dạng, đổi kích thước, xóa EXIF. Storefront đổi định dạng và kích thước (BR-63). EXIF có thể chứa vị trí chụp, nhưng ảnh do admin tải lên, nên rủi ro thấp.
 
 ## Hệ quả

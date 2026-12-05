@@ -4,7 +4,6 @@ import com.fashionshop.catalog.application.dto.AddSkuCommand;
 import com.fashionshop.catalog.application.dto.ProductView;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.application.port.driving.AddSkuUseCase;
-import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
 import com.fashionshop.catalog.domain.valueobject.SizeLabel;
 import com.fashionshop.catalog.domain.valueobject.SkuSpec;
@@ -36,14 +35,14 @@ class AddSkuService implements AddSkuUseCase {
     public ProductView execute(AddSkuCommand command) {
         var code = ProductEditor.existingVariant(command.code());
         var size = new SkuSpec(new SizeLabel(command.size()), command.sizeOrder(), command.gtin());
-        var gtin = size.gtin();
-        if (gtin != null && products.existsByGtin(gtin)) {
-            throw new IdentifierTakenException(CatalogErrorCode.GTIN_TAKEN, "Mã vạch " + gtin + " đã được dùng.", gtin);
-        }
         var skuId = new SkuId(UuidV7.generate(clock));
-        return editor.edit(
-                command.productId(),
-                command.expectedVersion(),
-                product -> product.addSku(code, skuId, size, clock.instant()));
+        return editor.edit(command.productId(), command.expectedVersion(), product -> {
+            // After the version check: an outdated request is 412 whatever else is wrong with it (GEN-11).
+            var gtin = size.gtin();
+            if (gtin != null && products.existsByGtin(gtin)) {
+                throw IdentifierTakenException.gtin(gtin);
+            }
+            product.addSku(code, skuId, size, clock.instant());
+        });
     }
 }

@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.5 | [SRS](srs.md) v0.8 |
+| Đang review | 0.6 | [SRS](srs.md) v0.9 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -46,11 +46,14 @@ Khách chụp màn hình lỗi gửi hỗ trợ. Có `traceId` thì tìm đượ
 Nó lộ tên thư viện và phiên bản, cấu trúc package, đôi khi câu SQL. Kẻ tấn công dùng đó để chọn lỗ hổng đã biết (A05, A06).
 </details>
 
-### GEN-03 · Body sai thì liệt kê từng trường ✅
+### GEN-03 · Đầu vào sai thì liệt kê từng trường ✅
 - **Bài:** G8.05 §2.1–2.2; G4.01 §5.3
-- **Học được:** kiểm tra đầu vào ở biên bằng Bean Validation và trả mọi trường lỗi trong một lần.
-- **Bẫy:** chỉ trả lỗi đầu tiên, khiến người dùng sửa xong ô này lại gặp lỗi ô khác.
-- **Kiểm chứng:** `GlobalExceptionHandlerTest#invalidBodyListsFieldViolations`
+- **Học được:** kiểm tra đầu vào ở biên bằng Bean Validation và trả mọi trường lỗi trong một lần, cùng một `code` dù lỗi nằm ở body, query, path hay phần multipart.
+- **Bẫy:**
+  - chỉ trả lỗi đầu tiên, khiến người dùng sửa xong ô này lại gặp lỗi ô khác;
+  - Spring báo hai loại exception khác nhau: body sai là `MethodArgumentNotValidException`, còn ràng buộc đặt thẳng trên tham số (`@RequestParam @Size`) là `HandlerMethodValidationException`. Chỉ xử lý loại đầu thì loại sau rơi vào nhánh mặc định và trả `BAD_REQUEST` không có danh sách trường. Lỗi này chỉ lộ ra khi review toàn bộ code; test cũ chỉ kiểm mã 400;
+  - lấy tên tham số Java (`alt` trong code có thể khác `?alt=` client gửi). Phải đọc tên từ `@RequestParam`, `@RequestPart`, `@PathVariable`, `@RequestHeader`.
+- **Kiểm chứng:** `GlobalExceptionHandlerTest#invalidBodyListsFieldViolations`, `GlobalExceptionHandlerTest#GEN03_invalidRequestParameterListsItLikeABodyField`, `ProductImageAdminControllerTest#IMG05_anAltLongerThan150CharactersIs400`
 
 <details><summary>Đã kiểm ở domain rồi, sao còn kiểm ở request?</summary>
 
@@ -157,8 +160,10 @@ RFC 6585 định nghĩa 428 Precondition Required đúng cho trường hợp nà
 ### GEN-11 · `If-Match` cũ thì 412 ✅
 - **Bài:** G4.07 §5.2–5.6; G0.15 §10
 - **Học được:** cài optimistic locking xuyên từ client tới database.
-- **Bẫy:** tự động thử lại khi gặp 412. Thử lại sẽ ghi đè đúng thay đổi mà cơ chế này sinh ra để bảo vệ; phải để người dùng xem lại.
-- **Kiểm chứng:** `ProductAdminControllerTest#editOfAnOldVersionIs412`, `ProductPersistenceAdapterIT#concurrentEditsOfTheSameVersionLetOnlyOneWin`
+- **Bẫy:**
+  - tự động thử lại khi gặp 412. Thử lại sẽ ghi đè đúng thay đổi mà cơ chế này sinh ra để bảo vệ; phải để người dùng xem lại;
+  - kiểm mã trùng (409) trước khi kiểm phiên bản: request vừa cũ vừa trùng mã nhận 409, admin sửa mã rồi gửi lại, và chỉ lúc đó mới biết mình đang sửa dữ liệu cũ. Kiểm phiên bản trước, mọi luật khác sau.
+- **Kiểm chứng:** `ProductAdminControllerTest#editOfAnOldVersionIs412`, `ProductPersistenceAdapterIT#concurrentEditsOfTheSameVersionLetOnlyOneWin`, `AddVariantServiceTest#GEN11_anOutdatedVersionWinsOverATakenCode`, `AddSkuServiceTest#GEN11_anOutdatedVersionWinsOverATakenBarcode`
 
 <details><summary>Vì sao 412 mà không phải 409?</summary>
 
@@ -1189,6 +1194,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.6 | Thẻ GEN-03: bẫy hai loại exception validate của Spring; GEN-11 thêm test thứ tự kiểm tra | Review toàn bộ code |
 | 0.5 | Slice 2b-3c-1: hoàn tất thẻ IMG-06, IMG-07 (bẫy: chỉ đếm phần tử thì `[C, A, C]` lọt; gửi lại cùng thứ tự không được tăng phiên bản); IMG-10 thêm phần đổi thứ tự; IMG-08 dời sang 2b-3c-2 | Thẻ phải khớp với code đã viết |
 | 0.4 | Slice 2b-3a và 2b-3b: hoàn tất thẻ IMG-01 → IMG-05, IMG-09 (test thật, bẫy rút ra khi làm: MinIO ngừng phát hành image, Tomcat cắt kết nối sau 413, WebP và WAV cùng `RIFF`); IMG-10 làm một nửa; IMG-06 → IMG-08 dời sang 2b-3c | Thẻ phải khớp với code đã viết |
 | 0.3 | Slice 2b-2: viết lại thẻ CAT-24 với số đo `EXPLAIN ANALYZE`; thêm thẻ CAT-28, CAT-29 | SRS v0.5 tách hai yêu cầu mới |

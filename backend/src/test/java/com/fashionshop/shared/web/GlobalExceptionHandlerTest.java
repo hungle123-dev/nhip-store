@@ -9,6 +9,7 @@ import com.fashionshop.shared.domain.StaleVersionException;
 import com.fashionshop.shared.security.SecurityConfigTestAccess;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Every error leaves the API as RFC 9457 Problem Details with a {@code code} (lesson G4.03 8, 14.2). */
@@ -75,6 +77,16 @@ class GlobalExceptionHandlerTest {
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
         assertThat(result).bodyJson().extractingPath("$.errors[0].field").isEqualTo("name");
+    }
+
+    /** GEN-03: a bad query parameter is the same kind of error as a bad body, with the name the client used. */
+    @Test
+    void GEN03_invalidRequestParameterListsItLikeABodyField() {
+        var result = mvc.get().uri("/api/v1/probe/search?q=toolong").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
+        assertThat(result).bodyJson().extractingPath("$.errors[0].field").isEqualTo("q");
     }
 
     @Test
@@ -199,6 +211,9 @@ class GlobalExceptionHandlerTest {
 
         @PostMapping("/api/v1/probe/items")
         void create(@Valid @RequestBody CreateItemRequest request) {}
+
+        @GetMapping("/api/v1/probe/search")
+        void search(@RequestParam(name = "q") @Size(max = 3) String text) {}
 
         @PutMapping("/api/v1/probe/versioned")
         void versioned(@RequestHeader(name = "If-Match", required = false) @Nullable String ifMatch) {
