@@ -3,8 +3,11 @@ package com.fashionshop.catalog.infrastructure.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.fashionshop.catalog.application.dto.ProductListQuery;
+import com.fashionshop.catalog.application.dto.ProductSummaryView;
 import com.fashionshop.catalog.application.dto.ProductView;
 import com.fashionshop.catalog.application.port.driving.AddSkuUseCase;
 import com.fashionshop.catalog.application.port.driving.AddVariantUseCase;
@@ -19,11 +22,13 @@ import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
 import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
 import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
+import com.fashionshop.shared.application.Page;
 import com.fashionshop.shared.domain.StaleVersionException;
 import com.fashionshop.shared.security.SecurityConfigTestAccess;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -239,6 +244,63 @@ class ProductAdminControllerTest {
     }
 
     /** A view as the application returns it: plain values, no domain objects (lesson G3.07 8.3). */
+    @Test
+    void CAT24_listAnswersAPageOfRows() {
+        var row = new ProductSummaryView(
+                UUID.randomUUID(),
+                "nhip-run",
+                "Giày chạy bộ Nhịp Run",
+                "DRAFT",
+                new ProductView.CategoryView("giay/chay-bo", "Chạy bộ"),
+                2,
+                5,
+                NOW,
+                3);
+        given(productQuery.listProducts(any())).willReturn(new Page<>(List.of(row), 1, 24, 1));
+
+        var result = mvc.get().uri(PRODUCTS).exchange();
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.items[0].slug").isEqualTo("nhip-run");
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.items[0].colourwayCount")
+                .isEqualTo(2);
+        assertThat(result).bodyJson().extractingPath("$.items[0].version").isEqualTo(3);
+        assertThat(result).bodyJson().extractingPath("$.page.totalItems").isEqualTo(1);
+    }
+
+    @Test
+    void CAT28_listTakesSeveralStatusesAndClampsThePageSize() {
+        given(productQuery.listProducts(any())).willReturn(new Page<>(List.of(), 1, 48, 0));
+
+        var result = mvc.get()
+                .uri(PRODUCTS + "?status=DRAFT&status=ACTIVE&q=giay&page=0&size=999")
+                .exchange();
+
+        assertThat(result).hasStatusOk();
+        verify(productQuery).listProducts(new ProductListQuery(1, 48, Set.of("DRAFT", "ACTIVE"), "giay"));
+    }
+
+    @Test
+    void CAT28_anUnknownStatusIs400NamingTheField() {
+        var result = mvc.get().uri(PRODUCTS + "?status=SOLD_OUT").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
+        assertThat(result).bodyJson().extractingPath("$.errors[0].field").isEqualTo("status");
+        verifyNoInteractions(productQuery);
+    }
+
+    @Test
+    void CAT29_aSearchLongerThan100CharactersIs400() {
+        var result = mvc.get().uri(PRODUCTS + "?q=" + "a".repeat(101)).exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.errors[0].field").isEqualTo("q");
+        verifyNoInteractions(productQuery);
+    }
+
     private static ProductView sampleView() {
         return new ProductView(
                 UUID.randomUUID(),

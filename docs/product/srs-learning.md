@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.2 | [SRS](srs.md) v0.4 |
+| Đang review | 0.3 | [SRS](srs.md) v0.5 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -470,15 +470,69 @@ Mỗi lần thử đăng bán là một vòng mất thời gian của admin. Dan
 Cả hai đều an toàn. Báo lỗi giúp admin biết thao tác không có tác dụng gì. Nếu client hay gửi lại vì mạng chập chờn thì idempotent sẽ hợp hơn (G4.12 §3.2). SRS đã chọn báo lỗi; hãy nêu lý do trong PR.
 </details>
 
-### CAT-24 · Danh sách sản phẩm cho quản trị ⬜ 2b-2
-- **Bài:** G4.01 §8; G4.05 §7.3–7.4; G4.04 §10.2
-- **Học được:** viết truy vấn lọc, tìm và phân trang; chọn index cho tìm theo tên.
-- **Bẫy:** `LIKE '%áo%'` không dùng được B-tree; tải cả cây phối màu cho mỗi dòng gây N+1.
-- **Kiểm chứng:** viết ở slice 2b-2.
+### CAT-24 · Danh sách sản phẩm cho quản trị ✅
+- **Bài:** G4.01 §8.1–8.3; G4.04 §10.2–10.3; G4.05 §9
+- **Học được:** viết truy vấn danh sách bằng `JdbcClient` (đếm phối màu và size bằng subquery, không N+1); phân trang offset có thứ tự duy nhất; đọc `EXPLAIN ANALYZE` để tìm chỗ chậm.
+- **Bẫy:**
+  - sắp chỉ theo `updated_at`: hai dòng cùng thời điểm có thể đổi chỗ giữa hai lần đọc, làm trang 2 lặp hoặc sót dòng. Thêm `id` vào `ORDER BY`;
+  - để subquery đếm trong `SELECT` của câu có `OFFSET`: PostgreSQL tính chúng cho **mọi dòng bị bỏ qua**. Đo trên 5.000 sản phẩm: trang 201 mất 60–290 ms, `Index Searches: 4824`. Chọn ID của trang trước (CTE `page`) rồi mới đếm thì còn khoảng 5 ms.
+- **Kiểm chứng:** `ProductListQueriesIT#CAT24_pagesNeverRepeatOrSkipRowsEvenWhenTimesTie`, `ProductListQueriesIT#CAT24_eachRowCountsItsColourwaysAndSizes`, `ProductAdminControllerTest#CAT24_listAnswersAPageOfRows`
 
-<details><summary>Tìm theo tên cần index gì?</summary>
+<details><summary>Vì sao offset mà không phải cursor?</summary>
 
-`LIKE` có `%` ở đầu cần trigram (GIN với `pg_trgm`) hoặc full-text search. Ở quy mô vài trăm sản phẩm, quét tuần tự vẫn đủ nhanh: đo bằng `EXPLAIN ANALYZE` trước khi thêm index.
+Bảng quản trị cần "trang 3/12" và nhảy tới trang bất kỳ, việc cursor làm khó (G4.01 §8.3, bảng so sánh). Dữ liệu ít thay đổi trong lúc admin lật trang, nên rủi ro trùng hay sót nhỏ. Danh sách cho khách (BRW, slice 6) mới cân nhắc cursor.
+</details>
+<details><summary>Vì sao <code>JdbcClient</code> mà không dùng JPA cho danh sách?</summary>
+
+JPA tải aggregate: 24 sản phẩm kéo theo phối màu và size của từng cái, chỉ để đếm. Một câu SQL trả đúng các cột cần (G4.04 §10.3: chỉ `SELECT` cột cần dùng). Danh sách là read model, không cần luật của aggregate.
+</details>
+<details><summary>Vì sao mỗi dòng có <code>version</code> trong body, còn trang chi tiết thì để ở <code>ETag</code>?</summary>
+
+`ETag` là của một tài nguyên. Một trang có 24 sản phẩm, mỗi cái một phiên bản, nên không có một `ETag` chung. Có `version` trong từng dòng, màn hình biết dòng nào đã đổi mà không phải mở từng sản phẩm.
+</details>
+<details><summary>Làm sao biết subquery bị tính cho cả dòng bị bỏ qua?</summary>
+
+`EXPLAIN ANALYZE` ghi `Index Searches: 4824` ở nút subquery, trong khi trang chỉ có 24 dòng. Nút `Limit` của PostgreSQL vẫn dựng đủ cột cho từng dòng nó bỏ qua. Không đo thì không thấy: với dữ liệu test vài chục dòng, câu nào cũng nhanh.
+</details>
+
+### CAT-28 · Lọc danh sách theo trạng thái ✅
+- **Bài:** G4.01 §8.4; G4.04 §10.1
+- **Học được:** bind tham số lặp (`?status=A&status=B`) vào enum của API; dựng `WHERE` động mà vẫn tham số hóa toàn bộ.
+- **Bẫy:**
+  - nối giá trị người dùng vào chuỗi SQL khi dựng `WHERE` động. Chỉ nối các đoạn SQL cố định; giá trị luôn đi qua tham số;
+  - nhận `status` dạng chuỗi tự do: gõ sai `SOLD_OUT` thành "lọc ra rỗng" mà không ai biết. Bind vào enum thì là 400 có tên trường.
+- **Kiểm chứng:** `ProductListQueriesIT#CAT28_keepsOnlyTheRequestedStatuses`, `ProductAdminControllerTest#CAT28_anUnknownStatusIs400NamingTheField`, `ProductQueryServiceTest`
+
+<details><summary>Vì sao <code>status</code> sai là 400, còn <code>page</code> sai thì được kẹp lại?</summary>
+
+`page` sai vẫn có câu trả lời hợp lý gần nhất (trang 1), nên kẹp lại an toàn (GEN-07). `status` sai không có giá trị "gần nhất": đoán thì trả kết quả sai mà trông như đúng. G4.01 §8.4: lỗi của client phải lộ ra ngay.
+</details>
+
+### CAT-29 · Tìm theo tên hoặc slug, không phân biệt dấu ✅
+- **Bài:** G4.05 §7.3–7.4, §8 (dòng 3); G4.04 §10.1
+- **Học được:** tìm không dấu bằng `unaccent`; escape ký tự đặc biệt của `LIKE`; quyết định có cần index hay chưa bằng số đo.
+- **Bẫy:**
+  - không escape `%` và `_`: gõ "50%" ra cả "500";
+  - gọi `unaccent(x)` một tham số: hàm tìm từ điển qua `search_path`, phiên nào thiếu `public` là lỗi. Hàm `catalog.search_fold` gọi dạng hai tham số, ghi rõ từ điển `public.unaccent`;
+  - tạo index trên `unaccent(name)`: bị từ chối vì `unaccent` không `IMMUTABLE` (G4.05 §7.3). `catalog.search_fold` bọc nó và khai báo `IMMUTABLE`, nên sau này index được; đổi lại, nếu sửa luật của `unaccent` thì phải tự build lại index đó;
+  - ghép SQL từ nhiều mảnh chuỗi trong Java cho các bộ lọc tùy chọn: đúng nhưng khó đọc. Viết một câu cố định, bộ lọc không dùng thì tự tắt ngay trong SQL (`:anyStatus OR …`, `CAST(:text AS text) IS NULL OR …`).
+- **Kiểm chứng:** `ProductListQueriesIT#CAT29_searchIgnoresCaseAndVietnameseAccents`, `ProductListQueriesIT#CAT29_searchAlsoMatchesTheSlug`, `ProductListQueriesIT#CAT29_percentAndUnderscoreInTheSearchArePlainText`, `ProductAdminControllerTest#CAT29_aSearchLongerThan100CharactersIs400`
+
+<details><summary>Tìm theo tên cần index gì? Đã cần chưa?</summary>
+
+`LIKE` có `%` ở đầu không dùng được B-tree (G4.05 §8, dòng 3); cần GIN với `pg_trgm`, hoặc full-text search. Đo trên 5.000 sản phẩm: quét tuần tự cả bảng mất khoảng 4 ms. Shop có vài trăm sản phẩm, nên chưa cần index. Ghi con số lại để biết khi nào phải xem lại.
+</details>
+<details><summary>Câu SQL cố định với <code>:anyStatus OR …</code> có mẹo gì?</summary>
+
+Hai mẹo. `IN ()` rỗng là lỗi cú pháp, nên khi không lọc trạng thái vẫn gửi một danh sách giả, và `:anyStatus = true` làm vế đó luôn đúng. PostgreSQL không đoán được kiểu của tham số `NULL`, nên phải viết `CAST(:text AS text) IS NULL`. Đổi lại, cả câu đọc được một mạch, và Java chỉ còn truyền giá trị.
+</details>
+<details><summary>Vì sao đổi dấu trong SQL mà không làm trong Java?</summary>
+
+Hai vế phải đi qua cùng một hàm thì mới gặp nhau. `Normalizer` của Java tách dấu nhưng không đổi `đ` thành `d`, còn `unaccent` thì có. Làm cả hai vế trong database thì không thể lệch nhau.
+</details>
+<details><summary>Test nào chứng minh escape đúng?</summary>
+
+Có "Giảm 50%" và "Giảm 500", tìm "50%" chỉ được ra cái đầu. Đã thử bỏ escape: test đỏ đúng ở dòng đó. Test xanh mà chưa từng thấy nó đỏ thì chưa chắc nó kiểm được gì.
 </details>
 
 ### CAT-25 · GTIN duy nhất ✅
@@ -526,7 +580,7 @@ Luật URL chỉ thô: "vào khu admin cần ADMIN hoặc STAFF". Phân biệt �
 - **Bài:** G8.03 §4.2; G8.01 §2.2 (quyền tối thiểu)
 - **Học được:** cấp quyền đọc và quyền ghi riêng cho từng vai trò.
 - **Bẫy:** sửa CAT-26 bằng cách chặn STAFF khỏi cả khu admin. STAFF mất luôn quyền tra mã SKU mà việc nhập kho cần.
-- **Kiểm chứng:** `CatalogAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases`, `ProductAdminApiIT#BR54_staffCanReadAProduct`. Danh sách quản trị (CAT-24, 2b-2) sẽ thêm một dòng vào ma trận.
+- **Kiểm chứng:** `CatalogAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases`, `ProductAdminApiIT#BR54_staffCanReadAProduct`, `ProductAdminApiIT#BR54_staffCanListProducts`. Ma trận có một dòng cho từng method của driving port, nên `listProducts` có dòng riêng.
 
 <details><summary>Quyền tối thiểu nghĩa là gì ở đây?</summary>
 
@@ -1087,10 +1141,10 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 | G3.07 Hexagonal | GEN-14, CAT-18, IMG-01, PDP-02 |
 | G3.08 Modular monolith, event | INV-08, BRW-11 |
 | G3.09 DDD | CAT-01 → CAT-21, IMG-04, IMG-08, IMG-10 |
-| G4.01 REST | GEN-01, GEN-03 → GEN-11, GEN-14, CAT-07, CAT-16, NAV-03, NAV-04, BRW-07, BRW-09, BRW-10, PDP-01 → PDP-03 |
+| G4.01 REST | GEN-01, GEN-03 → GEN-11, GEN-14, CAT-07, CAT-16, CAT-24, CAT-28, NAV-03, NAV-04, BRW-07, BRW-09, BRW-10, PDP-01 → PDP-03 |
 | G4.03 Spring Boot | GEN-01, CAT-02, CAT-03 |
-| G4.04 SQL | NAV-01, NAV-02, BRW-02 → BRW-08, PDP-01 |
-| G4.05 Index | CAT-24, INV-09, INV-10, BRW-03, BRW-06 → BRW-08 |
+| G4.04 SQL | CAT-24, CAT-28, CAT-29, NAV-01, NAV-02, BRW-02 → BRW-08, PDP-01 |
+| G4.05 Index | CAT-24, CAT-29, INV-09, INV-10, BRW-03, BRW-06 → BRW-08 |
 | G4.06 Transaction | GEN-12, INV-01, INV-04 → INV-06 |
 | G4.07 Locking | GEN-09 → GEN-13, CAT-04, CAT-08, CAT-14, CAT-17, IMG-10, INV-01, INV-04 |
 | G4.10 Cache | NAV-02, INV-12, PDP-06, PDP-08 |
@@ -1110,5 +1164,6 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.3 | Slice 2b-2: viết lại thẻ CAT-24 với số đo `EXPLAIN ANALYZE`; thêm thẻ CAT-28, CAT-29 | SRS v0.5 tách hai yêu cầu mới |
 | 0.2 | Slice 2b-1: hoàn tất thẻ CAT-26, CAT-27, GEN-08 (test thật, bẫy và câu hỏi rút ra khi làm); ghi slice con 2b-1 → 2b-4 vào tiêu đề thẻ | Thẻ phải khớp với code đã viết |
 | 0.1 | Bản đầu: một thẻ cho mỗi ID còn hiệu lực trong SRS v0.3 | Mỗi slice gom nhiều bài học; theo từng ID thì biết đúng bài nào gắn với việc nào |

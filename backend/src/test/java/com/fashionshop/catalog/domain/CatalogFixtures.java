@@ -33,9 +33,13 @@ public final class CatalogFixtures {
     private CatalogFixtures() {}
 
     public static ProductDetails details(String slug) {
+        return details(slug, "Giày chạy bộ Nhịp Run");
+    }
+
+    public static ProductDetails details(String slug, String name) {
         return new ProductDetails(
                 new Slug(slug),
-                "Giày chạy bộ Nhịp Run",
+                name,
                 "Đệm êm cho chạy dài.",
                 "Vải lưới tái chế",
                 "Giặt tay",

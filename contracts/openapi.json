@@ -11,6 +11,30 @@
   } ],
   "paths" : {
     "/api/v1/admin/products" : {
+      "get" : {
+        "operationId" : "list",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "params",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/ProductListParams"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseProductSummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Admin products" ]
+      },
       "post" : {
         "operationId" : "create",
         "requestBody" : {
@@ -452,6 +476,43 @@
         },
         "required" : [ "amount", "currency" ]
       },
+      "PageMetadata" : {
+        "type" : "object",
+        "properties" : {
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "number", "size", "totalItems", "totalPages" ]
+      },
+      "PageResponseProductSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductSummaryResponse"
+            }
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "items", "page" ]
+      },
       "PriceRequest" : {
         "type" : "object",
         "properties" : {
@@ -558,6 +619,31 @@
         },
         "required" : [ "care", "category", "description", "gender", "material", "name", "slug" ]
       },
+      "ProductListParams" : {
+        "type" : "object",
+        "properties" : {
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "q" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "DRAFT", "ACTIVE", "ARCHIVED" ]
+            }
+          }
+        }
+      },
       "ProductResponse" : {
         "type" : "object",
         "properties" : {
@@ -616,6 +702,44 @@
           }
         },
         "required" : [ "care", "category", "createdAt", "description", "excludedFromPromotions", "gender", "id", "material", "maxQuantityPerOrder", "name", "slug", "status", "updatedAt", "variants" ]
+      },
+      "ProductSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "$ref" : "#/components/schemas/CategoryResponse"
+          },
+          "colourwayCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sizeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "ACTIVE", "ARCHIVED" ]
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "category", "colourwayCount", "id", "name", "sizeCount", "slug", "status", "updatedAt", "version" ]
       },
       "SkuResponse" : {
         "type" : "object",
