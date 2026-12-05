@@ -20,10 +20,14 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(
         properties = {
             "shop.security.dev-admin.username=" + IntegrationTest.ADMIN_USER,
-            "shop.security.dev-admin.password=" + IntegrationTest.ADMIN_PASSWORD
+            "shop.security.dev-admin.password=" + IntegrationTest.ADMIN_PASSWORD,
+            "shop.security.dev-staff.username=" + IntegrationTest.STAFF_USER,
+            "shop.security.dev-staff.password=" + IntegrationTest.STAFF_PASSWORD
         })
 public @interface IntegrationTest {
 
     String ADMIN_USER = "it-admin";
     String ADMIN_PASSWORD = "it-admin-password";
+    String STAFF_USER = "it-staff";
+    String STAFF_PASSWORD = "it-staff-password";
 }

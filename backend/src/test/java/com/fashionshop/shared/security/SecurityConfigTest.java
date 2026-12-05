@@ -82,7 +82,7 @@ class SecurityConfigTest {
         }
 
         @GetMapping("/api/v1/admin/probe")
-        @PreAuthorize(Roles.BACK_OFFICE)
+        @PreAuthorize(Permissions.CATALOG_READ)
         String adminProbe() {
             return "ok";
         }

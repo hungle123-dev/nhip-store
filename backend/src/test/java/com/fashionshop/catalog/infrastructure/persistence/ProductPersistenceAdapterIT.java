@@ -124,6 +124,28 @@ class ProductPersistenceAdapterIT {
         assertThat(colorName(code)).isEqualTo("Trắng ngà");
     }
 
+    /** GEN-08, BR-62: 23:30 UTC is already 06:30 the next day in Vietnam, and the stored instant must not move. */
+    @Test
+    void BR62_timesAreStoredAsInstantsWhateverTheSessionTimeZone() {
+        var lateEvening = Instant.parse("2026-12-04T23:30:00Z");
+        var product =
+                Product.draft(new ProductId(UUID.randomUUID()), details("t-" + UUID.randomUUID()), POLICY, lateEvening);
+        tx.executeWithoutResult(status -> products.save(product));
+
+        var readInVietnam = tx.execute(status -> {
+            jdbc.sql("SET LOCAL TIME ZONE 'Asia/Ho_Chi_Minh'").update();
+            return products.findById(product.id()).orElseThrow().createdAt();
+        });
+        var storedUtcReading = jdbc.sql(
+                        "SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') FROM catalog.products WHERE id = ?")
+                .param(product.id().value())
+                .query(String.class)
+                .single();
+
+        assertThat(readInVietnam).isEqualTo(lateEvening);
+        assertThat(storedUtcReading).isEqualTo("2026-12-04 23:30");
+    }
+
     private ProductId saveDraftWith(VariantCode code) {
         var id = saveDraft("p-" + UUID.randomUUID());
         tx.executeWithoutResult(status -> {

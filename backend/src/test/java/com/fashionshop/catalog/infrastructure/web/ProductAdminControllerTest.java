@@ -97,6 +97,17 @@ class ProductAdminControllerTest {
         assertThat(result).bodyJson().extractingPath("$.category.path").isEqualTo("giay/chay-bo");
     }
 
+    /** GEN-08, BR-62: ISO-8601 in UTC with its zone, never epoch numbers or a local time without a zone. */
+    @Test
+    void BR62_timesAreWrittenAsIsoInstantsInUtc() {
+        given(productQuery.getProduct(any())).willReturn(sampleView());
+
+        var result = mvc.get().uri(PRODUCTS + "/" + UUID.randomUUID()).exchange();
+
+        assertThat(result).bodyJson().extractingPath("$.createdAt").isEqualTo("2026-12-04T03:00:00Z");
+        assertThat(result).bodyJson().extractingPath("$.updatedAt").isEqualTo("2026-12-04T03:00:00Z");
+    }
+
     @Test
     void badFormatIs400AndNeverReachesTheUseCase() {
         var result = mvc.post()

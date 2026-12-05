@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.3 | Thêm mục 10 và file [srs-learning.md](srs-learning.md): mỗi ID một thẻ học (bài và mục cần đọc, học được gì, câu hỏi "vì sao" có đáp án, bẫy, test); `srs:check` kiểm mỗi ID có thẻ | Mỗi ID vừa là việc của sản phẩm vừa là bài thực hành; gom theo slice thì quá rộng để biết bài nào gắn với việc nào |
+| Đang review | 0.4 | Chốt Q-S1, Q-S2; tách slice 2b thành 2b-1 → 2b-4 | Slice 2b có khoảng 20 ID, quá lớn cho một lần review |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -79,7 +79,7 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | GEN-05 | **Nếu** người đã đăng nhập không có vai trò `STAFF` hoặc `ADMIN` gọi API quản trị, **thì** hệ thống phải trả 403. | BR-54 | `SecurityConfigTest#customerCannotUseTheAdminApi`, `ProductAdminControllerTest#customersCannotEditProducts` | ✅ |
 | GEN-06 | Hệ thống phải trả tiền dưới dạng `{amount, currency}` với `amount` là số nguyên đồng và `currency` = `VND`. | BR-01 | `MoneyTest` | ✅ |
 | GEN-07 | Hệ thống phải phân trang danh sách bằng `page` (bắt đầu từ 1) và `size` (1–48, mặc định 24). Không báo lỗi khi giá trị sai: `page` < 1 thành 1, `size` > 48 thành 48, `size` < 1 thành mặc định. | Kiến trúc §8 | `PageResponseTest` | ✅ |
-| GEN-08 | Hệ thống phải lưu mọi thời điểm theo UTC, trả ra theo ISO-8601 có múi giờ. | BR-62 | Chưa có test riêng: thêm ở slice 2b | 🟡 |
+| GEN-08 | Hệ thống phải lưu mọi thời điểm theo UTC, trả ra theo ISO-8601 có múi giờ. | BR-62 | `ProductPersistenceAdapterIT#BR62_timesAreStoredAsInstantsWhateverTheSessionTimeZone`, `SchemaConventionsIT#BR62_everyTimestampColumnKeepsItsTimeZone`, `ProductAdminControllerTest#BR62_timesAreWrittenAsIsoInstantsInUtc` | ✅ |
 | GEN-09 | Hệ thống phải trả `ETag` (giá trị = phiên bản hiện tại) cho mọi tài nguyên quản trị sửa được. | Kiến trúc §8 | `ProductAdminControllerTest#createAnswers201WithLocationAndETag` | ✅ |
 | GEN-10 | **Nếu** request sửa tài nguyên quản trị không có header `If-Match`, **thì** hệ thống phải trả 428 và không thay đổi gì. | Kiến trúc §8 | `ProductAdminControllerTest#editWithoutIfMatchIs428` | ✅ |
 | GEN-11 | **Nếu** `If-Match` không khớp phiên bản hiện tại, **thì** hệ thống phải trả 412 và không thay đổi gì. | Kiến trúc §8 | `ProductAdminControllerTest#editOfAnOldVersionIs412`, `ProductPersistenceAdapterIT#concurrentEditsOfTheSameVersionLetOnlyOneWin` | ✅ |
@@ -157,15 +157,15 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | CAT-16 | **Nếu** sản phẩm, phối màu hoặc size trên URL không tồn tại (kể cả mã sai định dạng), **thì** hệ thống phải trả 404 với `PRODUCT_NOT_FOUND`, `VARIANT_NOT_FOUND` hoặc `SKU_NOT_FOUND`. | — | `ProductAdminControllerTest#unknownProductIs404`, `ProductAdminControllerTest#unknownColourwayIs404`, `AddSkuServiceTest#aColourwayCodeThatCannotExistIsNotFound`, `ProductTest#draftCanRemoveASize` | ✅ |
 | CAT-17 | **Khi** bất kỳ phần nào của sản phẩm thay đổi (kể cả chỉ giá một phối màu), hệ thống phải tăng phiên bản của sản phẩm. | Kiến trúc §9 | `ProductPersistenceAdapterIT#changingOnlyAPriceStillBumpsTheProductVersion` | ✅ |
 | CAT-18 | Quản trị viên phải xem được một sản phẩm ở mọi trạng thái, kèm phiên bản hiện tại. | US-22 | `ProductQueryServiceTest` | ✅ |
-| CAT-19 | **Khi** quản trị viên đăng bán một sản phẩm `DRAFT` hoặc `ARCHIVED`, hệ thống phải chuyển nó sang `ACTIVE` nếu đủ điều kiện ở CAT-20. | US-22 | — | ⬜ 2b |
-| CAT-20 | **Nếu** sản phẩm được đăng bán mà chưa có phối màu nào, hoặc có phối màu chưa có size nào, hoặc có phối màu có ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_PUBLISHABLE` và liệt kê từng phối màu còn thiếu gì. | BR-63, Q-S1 | — | ⬜ 2b |
-| CAT-21 | **Khi** quản trị viên ngừng bán một sản phẩm `ACTIVE`, hệ thống phải chuyển nó sang `ARCHIVED`. | US-22 | — | ⬜ 2b |
-| CAT-22 | **Nếu** thao tác đăng bán hoặc ngừng bán không hợp với trạng thái hiện tại (đăng bán sản phẩm đã `ACTIVE`, ngừng bán sản phẩm `DRAFT`), **thì** hệ thống phải trả 422 `INVALID_STATUS_CHANGE` và không đổi gì. | US-22 | — | ⬜ 2b |
+| CAT-19 | **Khi** quản trị viên đăng bán một sản phẩm `DRAFT` hoặc `ARCHIVED`, hệ thống phải chuyển nó sang `ACTIVE` nếu đủ điều kiện ở CAT-20. | US-22 | — | ⬜ 2b-4 |
+| CAT-20 | **Nếu** sản phẩm được đăng bán mà chưa có phối màu nào, hoặc có phối màu chưa có size nào, hoặc có phối màu có ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_PUBLISHABLE` và liệt kê từng phối màu còn thiếu gì. | BR-63, Q-S1 | — | ⬜ 2b-4 |
+| CAT-21 | **Khi** quản trị viên ngừng bán một sản phẩm `ACTIVE`, hệ thống phải chuyển nó sang `ARCHIVED`. | US-22 | — | ⬜ 2b-4 |
+| CAT-22 | **Nếu** thao tác đăng bán hoặc ngừng bán không hợp với trạng thái hiện tại (đăng bán sản phẩm đã `ACTIVE`, ngừng bán sản phẩm `DRAFT`), **thì** hệ thống phải trả 422 `INVALID_STATUS_CHANGE` và không đổi gì. | US-22 | — | ⬜ 2b-4 |
 | ~~CAT-23~~ | ~~Báo cho các phần đọc dữ liệu khi trạng thái hoặc giá đổi.~~ **Bỏ ở v0.2:** đây là cách làm (event), không kiểm chứng được từ bên ngoài. Kết quả khách thấy được nằm ở BRW-11. | — | — | — |
-| CAT-24 | Quản trị viên phải xem được danh sách sản phẩm, lọc theo trạng thái và tìm theo tên hoặc slug, phân trang theo GEN-07. | US-22 | — | ⬜ 2b |
+| CAT-24 | Quản trị viên phải xem được danh sách sản phẩm, lọc theo trạng thái và tìm theo tên hoặc slug, phân trang theo GEN-07. | US-22 | — | ⬜ 2b-2 |
 | CAT-25 | **Nếu** GTIN đã có ở bất kỳ size nào của bất kỳ sản phẩm nào, **thì** hệ thống phải từ chối với 409 `GTIN_TAKEN`. | ADR-0003 | `AddSkuServiceTest#aBarcodeAlreadyOnAnotherSizeIsRefused`, `ProductTest#gtinIsUniqueAcrossTheProductsSizes` | ✅ |
-| CAT-26 | **Nếu** người gọi có vai trò `STAFF`, **thì** hệ thống phải từ chối mọi thao tác thay đổi sản phẩm, phối màu, giá, size, ảnh và trạng thái với 403. Chỉ `ADMIN` được làm các thao tác đó. | US-24, BR-54 | — | ⬜ 2b (slice 2a đang cho STAFF sửa: lỗi) |
-| CAT-27 | Người có vai trò `STAFF` phải xem được sản phẩm (CAT-18, CAT-24), để tra mã SKU khi nhập kho. | BR-54 | — | ⬜ 2b |
+| CAT-26 | **Nếu** người gọi có vai trò `STAFF`, **thì** hệ thống phải từ chối mọi thao tác thay đổi sản phẩm, phối màu, giá, size, ảnh và trạng thái với 403. Chỉ `ADMIN` được làm các thao tác đó. | US-24, BR-54 | `CatalogAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases`, `ProductAdminApiIT#BR54_staffCannotChangeAProduct`, `ArchitectureTest` (mọi use case phải khai báo quyền) | ✅ |
+| CAT-27 | Người có vai trò `STAFF` phải xem được sản phẩm (CAT-18, CAT-24), để tra mã SKU khi nhập kho. | BR-54 | `CatalogAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases`, `ProductAdminApiIT#BR54_staffCanReadAProduct` | ✅ |
 
 **Ví dụ (CAT-20):**
 - *Given* sản phẩm `DRAFT` có phối màu `RN1024-WHT` (2 size, 3 ảnh) và `RN1024-BLK` (0 size, 1 ảnh), *when* đăng bán, *then* 422 `NOT_PUBLISHABLE`, chi tiết liệt kê `RN1024-BLK` thiếu size và thiếu 2 ảnh; trạng thái vẫn `DRAFT`.
@@ -177,16 +177,16 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 
 | ID | Yêu cầu | Nguồn | Kiểm chứng | TT |
 |---|---|---|---|---|
-| IMG-01 | **Khi** quản trị viên tải ảnh lên cho một phối màu, hệ thống phải lưu file gốc và thêm ảnh vào cuối danh sách ảnh của phối màu đó. | BR-63 | — | ⬜ 2b |
-| IMG-02 | **Nếu** file lớn hơn 5 MB, **thì** hệ thống phải từ chối với 413 trước khi lưu. | BR-63 | — | ⬜ 2b |
-| IMG-03 | **Nếu** nội dung file không phải JPEG, PNG hoặc WebP (kiểm tra bằng nội dung file, không tin phần mở rộng hay `Content-Type`), **thì** hệ thống phải từ chối với 415 `UNSUPPORTED_IMAGE`. | BR-63, NFR-06 | — | ⬜ 2b |
-| IMG-04 | **Nếu** phối màu đã có ⚙8 ảnh, **thì** hệ thống phải từ chối ảnh mới với 422 `TOO_MANY_IMAGES`. | BR-63 | — | ⬜ 2b |
-| IMG-05 | Mỗi ảnh phải có văn bản thay thế (alt) 1–150 ký tự; bỏ trống thì hệ thống tự đặt `"<tên sản phẩm> – <tên màu>"`. | NFR-08 | — | ⬜ 2b |
-| IMG-06 | Quản trị viên phải đổi được thứ tự ảnh của một phối màu bằng cách gửi danh sách ID theo thứ tự mới. **Nếu** danh sách thiếu, thừa hoặc trùng ID, **thì** hệ thống phải từ chối với 422 và giữ thứ tự cũ. | BR-63 | — | ⬜ 2b |
-| IMG-07 | Hệ thống phải coi ảnh thứ nhất là ảnh chính (thẻ sản phẩm, chia sẻ) và ảnh thứ hai là ảnh khi rê chuột. | BR-63, US-04 | — | ⬜ 2b |
-| IMG-08 | **Nếu** việc xóa ảnh làm một phối màu của sản phẩm `ACTIVE` còn ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_ENOUGH_IMAGES`. | BR-63, Q-S1 | — | ⬜ 2b |
-| IMG-09 | Hệ thống phải trả URL ảnh gốc mà storefront dùng được trực tiếp; việc đổi sang WebP/AVIF và đổi kích thước là việc của storefront. | BR-63 | — | ⬜ 2b |
-| IMG-10 | Thêm, xóa, đổi thứ tự ảnh phải tuân theo GEN-09 → GEN-11 (phiên bản của sản phẩm). | Kiến trúc §9 | — | ⬜ 2b |
+| IMG-01 | **Khi** quản trị viên tải ảnh lên cho một phối màu, hệ thống phải lưu file gốc và thêm ảnh vào cuối danh sách ảnh của phối màu đó. | BR-63 | — | ⬜ 2b-3 |
+| IMG-02 | **Nếu** file lớn hơn 5 MB, **thì** hệ thống phải từ chối với 413 trước khi lưu. | BR-63 | — | ⬜ 2b-3 |
+| IMG-03 | **Nếu** nội dung file không phải JPEG, PNG hoặc WebP (kiểm tra bằng nội dung file, không tin phần mở rộng hay `Content-Type`), **thì** hệ thống phải từ chối với 415 `UNSUPPORTED_IMAGE`. | BR-63, NFR-06 | — | ⬜ 2b-3 |
+| IMG-04 | **Nếu** phối màu đã có ⚙8 ảnh, **thì** hệ thống phải từ chối ảnh mới với 422 `TOO_MANY_IMAGES`. | BR-63 | — | ⬜ 2b-3 |
+| IMG-05 | Mỗi ảnh phải có văn bản thay thế (alt) 1–150 ký tự; bỏ trống thì hệ thống tự đặt `"<tên sản phẩm> – <tên màu>"`. | NFR-08 | — | ⬜ 2b-3 |
+| IMG-06 | Quản trị viên phải đổi được thứ tự ảnh của một phối màu bằng cách gửi danh sách ID theo thứ tự mới. **Nếu** danh sách thiếu, thừa hoặc trùng ID, **thì** hệ thống phải từ chối với 422 và giữ thứ tự cũ. | BR-63 | — | ⬜ 2b-3 |
+| IMG-07 | Hệ thống phải coi ảnh thứ nhất là ảnh chính (thẻ sản phẩm, chia sẻ) và ảnh thứ hai là ảnh khi rê chuột. | BR-63, US-04 | — | ⬜ 2b-3 |
+| IMG-08 | **Nếu** việc xóa ảnh làm một phối màu của sản phẩm `ACTIVE` còn ít hơn ⚙3 ảnh, **thì** hệ thống phải từ chối với 422 `NOT_ENOUGH_IMAGES`. | BR-63, Q-S1 | — | ⬜ 2b-3 |
+| IMG-09 | Hệ thống phải trả URL ảnh gốc mà storefront dùng được trực tiếp; việc đổi sang WebP/AVIF và đổi kích thước là việc của storefront. | BR-63 | — | ⬜ 2b-3 |
+| IMG-10 | Thêm, xóa, đổi thứ tự ảnh phải tuân theo GEN-09 → GEN-11 (phiên bản của sản phẩm). | Kiến trúc §9 | — | ⬜ 2b-3 |
 
 ---
 
@@ -278,8 +278,8 @@ Những chỗ PRD chưa nói đủ để viết yêu cầu. Mỗi câu có **đ�
 
 | # | Câu hỏi | Đề xuất | Chặn | Trạng thái |
 |---|---|---|---|---|
-| Q-S1 | Điều kiện để đăng bán là gì? | Mỗi phối màu có ≥ 1 size và ≥ ⚙3 ảnh (lấy mức tối thiểu của BR-63). Xóa ảnh xuống dưới mức đó khi đang bán thì bị chặn (IMG-08). | 2b | Mở |
-| Q-S2 | Ảnh lưu ở đâu khi chạy demo (chi phí ≤ 10 USD/tháng)? | Đây là câu hỏi thiết kế: viết ADR trong slice 2b. SRS chỉ yêu cầu IMG-01, IMG-09. | 2b | Mở |
+| Q-S1 | Điều kiện để đăng bán là gì? | Mỗi phối màu có ≥ 1 size và ≥ ⚙3 ảnh (lấy mức tối thiểu của BR-63). Xóa ảnh xuống dưới mức đó khi đang bán thì bị chặn (IMG-08). | 2b-4 | **Đã chốt** (v0.4) theo đề xuất |
+| Q-S2 | Ảnh lưu ở đâu khi chạy demo (chi phí ≤ 10 USD/tháng)? | Đây là câu hỏi thiết kế: viết ADR trong slice 2b. SRS chỉ yêu cầu IMG-01, IMG-09. | 2b-3 | **Đã chốt** (v0.4): ảnh đi qua backend, vì IMG-02, IMG-03 đòi kiểm tra cỡ và nội dung file **trước** khi lưu, điều URL ký sẵn (presigned) không làm được. Chi tiết ở ADR-0012 (2b-3) |
 | Q-S3 | Tồn kho kiểm tra SKU có tồn tại bằng cách nào (INV-08), khi `inventory` hiện không phụ thuộc `catalog`? | Thiết kế: `inventory` gọi API công khai của `catalog` (catalog không biết inventory, nên không có vòng). Ghi vào kiến trúc §5 trong slice 3. | 3 | Mở |
 | Q-S4 | Nhập/điều chỉnh tồn có cần `Idempotency-Key` không (INV-07)? | Có: bấm "Lưu" hai lần sẽ nhập kho hai lần, sai số thật. | 3 | Mở |
 | Q-S5 | Độ trễ cho phép của danh sách (BRW-11)? | ⚙10 giây. Trang chi tiết luôn đọc tồn thật (INV-12), nên khách không đặt được size đã hết. | 6 | Mở |
@@ -301,7 +301,10 @@ Những chỗ PRD chưa nói đủ để viết yêu cầu. Mỗi câu có **đ�
 | Slice | Nội dung | Yêu cầu |
 |---|---|---|
 | 2a ✅ | Ghi sản phẩm, phối màu, giá, size; API quản trị | CAT-01 → CAT-18, CAT-25, GEN-09 → GEN-14 |
-| 2b | Sửa phân quyền STAFF; ảnh; đăng bán/ngừng bán; danh sách quản trị; test cho GEN-08 | CAT-19 → CAT-22, CAT-24, CAT-26, CAT-27, IMG-01 → IMG-10, GEN-08 |
+| 2b-1 | Sửa phân quyền STAFF (ma trận vai trò × use case); test cho GEN-08 | CAT-26, CAT-27, GEN-08 |
+| 2b-2 | Danh sách sản phẩm cho quản trị | CAT-24 |
+| 2b-3 | Ảnh sản phẩm; ADR-0012 nơi lưu ảnh | IMG-01 → IMG-10 |
+| 2b-4 | Đăng bán, ngừng bán (cần ảnh để kiểm điều kiện của CAT-20) | CAT-19 → CAT-22 |
 | 3 | Tồn kho quản trị: nhập, điều chỉnh, nhật ký, cảnh báo sắp hết | INV-01 → INV-10 |
 | 4 | Tình trạng size cho khách | INV-11, INV-12 |
 | 5 | Cây danh mục, trang chi tiết | NAV-01, NAV-02, NAV-04, PDP-01 → PDP-07 |
@@ -335,18 +338,19 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Story | Yêu cầu SRS | Đã có test |
 |---|---|---|
-| US-22 | CAT-01 → CAT-27 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 19 / 36 |
+| US-22 | CAT-01 → CAT-27 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 21 / 36 |
 | US-23 | INV-01 → INV-10 | 0 / 10 |
 | US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 2 / 9 |
 | US-06 | PDP-01, PDP-02 | 0 / 2 |
 | US-01 | NAV-01 → NAV-04 | 0 / 4 |
 | US-02, US-04 | BRW-01 → BRW-12 | 0 / 12 |
-| US-24 (phần phân quyền) | CAT-26, CAT-27 | 0 / 2 |
+| US-24 (phần phân quyền) | CAT-26, CAT-27 | 2 / 2 |
 
 ## 12. Lịch sử thay đổi
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.4 | Chốt Q-S1 (điều kiện đăng bán) và Q-S2 (ảnh đi qua backend); tách slice 2b thành 2b-1 → 2b-4, mỗi phần một PR. Slice 2b-1: CAT-26, CAT-27, GEN-08 ✅ | Slice 2b có khoảng 20 ID, quá lớn cho một lần review |
 | 0.3 | Thêm mục 10 "Học được gì sau mỗi slice": bài học và mục cần đọc, kỹ năng làm được, bằng chứng trong repo, câu hỏi tự kiểm; ánh xạ ngược bài học → yêu cầu | Mỗi slice vừa là việc của sản phẩm vừa là bài thực hành của lộ trình học |
 | 0.2 | Tự review theo G2.04: tách CAT-14 (thêm CAT-25 cho GTIN); bỏ CAT-23, INV-13 (là cách làm, không kiểm chứng được); thêm CAT-26, CAT-27 (STAFF không được sửa sản phẩm và giá, theo US-24 và BR-54); định nghĩa "mới nhất" và "bán chạy" (BRW-07, Q-S6); bổ sung test kiểm chứng cho CAT-07, CAT-16 | Câu không đơn nhất, câu mơ hồ, và một yêu cầu PRD bị bỏ sót |
 | 0.1 | Bản đầu: quy ước chung, toàn bộ M2 (CAT, IMG, INV, NAV, BRW, PDP); đánh dấu phần đã làm ở slice 2a; 5 câu hỏi mở | Ghi chú AC của PRD chưa đủ để code M2 mà không phải đoán |

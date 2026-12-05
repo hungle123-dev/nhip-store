@@ -10,6 +10,7 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import jakarta.persistence.Entity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -108,6 +109,21 @@ class ArchitectureTest {
             .should()
             .resideInAPackage("..application.service..")
             .because("transaction boundaries belong to use cases");
+
+    /**
+     * Deny by default (lesson G8.03 3): a use case with no {@code @PreAuthorize} would be open to anyone who
+     * gets past the coarse URL rule, and no test would notice.
+     */
+    @ArchTest
+    static final ArchRule everyUseCaseDeclaresWhoMayCallIt = classes()
+            .that()
+            .resideInAPackage("..application.service..")
+            .and()
+            .implement(describe(
+                    "a driving port", javaClass -> javaClass.getPackageName().contains(".application.port.driving")))
+            .should()
+            .beAnnotatedWith(PreAuthorize.class)
+            .because("each use case names the permission it needs (BR-54, shared.security.Permissions)");
 
     @ArchTest
     static final ArchRule noFieldInjection = noClasses()

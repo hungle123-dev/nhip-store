@@ -20,11 +20,11 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * URL-level rules are coarse (admin API needs a back-office role); fine-grained rules live on use cases
  * with {@code @PreAuthorize} (architecture.md 9). Until M3 the only way in is HTTP Basic with the
- * {@link DevAdminProperties} account; M3 swaps that for the JWT cookie of ADR-0007 without touching the API.
+ * {@link DevAccountsProperties} accounts; M3 swaps that for the JWT cookie of ADR-0007 without touching the API.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
-@EnableConfigurationProperties(DevAdminProperties.class)
+@EnableConfigurationProperties(DevAccountsProperties.class)
 class SecurityConfig {
 
     @Bean
@@ -66,13 +66,14 @@ class SecurityConfig {
      * Declared even when empty so Spring Boot never creates its default user with a random password.
      */
     @Bean
-    UserDetailsService userDetailsService(DevAdminProperties devAdmin, PasswordEncoder encoder) {
-        if (!devAdmin.isConfigured()) {
-            return new InMemoryUserDetailsManager();
-        }
-        return new InMemoryUserDetailsManager(User.withUsername(devAdmin.username())
-                .password(encoder.encode(devAdmin.password()))
-                .roles(Roles.ADMIN)
-                .build());
+    UserDetailsService userDetailsService(DevAccountsProperties devAccounts, PasswordEncoder encoder) {
+        var users = new InMemoryUserDetailsManager();
+        devAccounts
+                .signIns()
+                .forEach(signIn -> users.createUser(User.withUsername(signIn.username())
+                        .password(encoder.encode(signIn.password()))
+                        .roles(signIn.role())
+                        .build()));
+        return users;
     }
 }

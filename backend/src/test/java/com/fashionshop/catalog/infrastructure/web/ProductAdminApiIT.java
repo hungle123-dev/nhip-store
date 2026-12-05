@@ -22,6 +22,7 @@ class ProductAdminApiIT {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final RestClient admin;
+    private final RestClient staff;
     private final RestClient anonymous;
 
     ProductAdminApiIT(@Value("${local.server.port}") int port) {
@@ -32,6 +33,9 @@ class ProductAdminApiIT {
         this.anonymous = base.build();
         this.admin = base.clone()
                 .defaultHeaders(h -> h.setBasicAuth(IntegrationTest.ADMIN_USER, IntegrationTest.ADMIN_PASSWORD))
+                .build();
+        this.staff = base.clone()
+                .defaultHeaders(h -> h.setBasicAuth(IntegrationTest.STAFF_USER, IntegrationTest.STAFF_PASSWORD))
                 .build();
     }
 
@@ -99,6 +103,41 @@ class ProductAdminApiIT {
                 .toEntity(String.class);
 
         assertThat(response.getStatusCode().value()).isEqualTo(401);
+    }
+
+    /** CAT-27: STAFF looks products up (SKU codes for receiving stock) but sees them exactly as ADMIN does. */
+    @Test
+    void BR54_staffCanReadAProduct() {
+        var created = admin.post()
+                .body(productBody("staff-" + UUID.randomUUID(), "giay/chay-bo"))
+                .retrieve()
+                .toEntity(String.class);
+        var location = created.getHeaders().getLocation();
+        assertThat(location).isNotNull();
+
+        var product = location.getPath().replace("/api/v1/admin/products", "");
+
+        var read = staff.get().uri(product).retrieve().toEntity(String.class);
+
+        assertThat(read.getStatusCode().value()).isEqualTo(200);
+        assertThat(read.getHeaders().getETag()).isEqualTo("\"0\"");
+    }
+
+    /** CAT-26: the URL rule lets STAFF into the admin API; the use case is what says no. */
+    @Test
+    void BR54_staffCannotChangeAProduct() {
+        var slug = "staff-" + UUID.randomUUID();
+
+        var refused =
+                staff.post().body(productBody(slug, "giay/chay-bo")).retrieve().toEntity(String.class);
+
+        assertThat(refused.getStatusCode().value()).isEqualTo(403);
+        assertThat(json(refused).at("/code").asString()).isEqualTo("FORBIDDEN");
+        var retried =
+                admin.post().body(productBody(slug, "giay/chay-bo")).retrieve().toEntity(String.class);
+        assertThat(retried.getStatusCode().value())
+                .as("nothing was saved, so the slug is still free")
+                .isEqualTo(201);
     }
 
     @Test

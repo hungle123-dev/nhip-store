@@ -9,7 +9,7 @@ import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
 import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.shared.domain.UuidV7;
-import com.fashionshop.shared.security.Roles;
+import com.fashionshop.shared.security.Permissions;
 import java.time.Clock;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** US-22: create a product as a draft. Colourways and sizes are added afterwards. */
 @Service
 @Transactional
-@PreAuthorize(Roles.BACK_OFFICE)
+@PreAuthorize(Permissions.CATALOG_WRITE)
 class CreateProductService implements CreateProductUseCase {
 
     private final ProductEditor editor;
