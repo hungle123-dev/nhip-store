@@ -26,6 +26,7 @@
 | [0009](adr/0009-spring-in-application-layer.md) | Annotation Spring ở tầng application, domain thuần Java | Chấp nhận |
 | [0010](adr/0010-pure-domain-separate-persistence-model.md) | Domain thuần Java, class JPA và mapper ở persistence, web chỉ thấy application | Chấp nhận |
 | [0011](adr/0011-three-ring-module-layout.md) | Module ba vòng domain / application / infrastructure, port vào là interface use case | Chấp nhận |
+| [0012](adr/0012-product-images-through-backend-to-object-storage.md) | Ảnh sản phẩm đi qua backend, lưu ở object storage theo API S3 (R2; S3Mock ở máy local) | Chấp nhận |
 
 Mẫu ADR mới: [adr/0000-template.md](adr/0000-template.md).
 

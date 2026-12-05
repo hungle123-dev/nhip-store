@@ -9,5 +9,7 @@ public enum ErrorCategory {
     /** Well-formed input that breaks a business rule (sale price above list price). */
     RULE_VIOLATION,
     /** The caller edited an outdated version of the data (optimistic locking). */
-    STALE_VERSION
+    STALE_VERSION,
+    /** An uploaded file is of a kind the system does not take, judged by its content (an HTML page as a photo). */
+    UNSUPPORTED_CONTENT
 }

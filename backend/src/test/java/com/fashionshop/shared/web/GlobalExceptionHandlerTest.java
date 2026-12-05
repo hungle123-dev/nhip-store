@@ -126,6 +126,8 @@ class GlobalExceptionHandlerTest {
                 .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(GlobalExceptionHandler.statusOf(ErrorCategory.STALE_VERSION))
                 .isEqualTo(HttpStatus.PRECONDITION_FAILED);
+        assertThat(GlobalExceptionHandler.statusOf(ErrorCategory.UNSUPPORTED_CONTENT))
+                .isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
     }
 
     @Test

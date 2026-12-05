@@ -20,7 +20,8 @@ public enum CatalogErrorCode implements ErrorCode {
     INVALID_SALE_WINDOW(ErrorCategory.RULE_VIOLATION),
     QUANTITY_LIMIT_OUT_OF_RANGE(ErrorCategory.RULE_VIOLATION),
     SLUG_LOCKED(ErrorCategory.RULE_VIOLATION),
-    SKU_NOT_REMOVABLE(ErrorCategory.RULE_VIOLATION);
+    SKU_NOT_REMOVABLE(ErrorCategory.RULE_VIOLATION),
+    UNSUPPORTED_IMAGE(ErrorCategory.UNSUPPORTED_CONTENT);
 
     private final ErrorCategory category;
 

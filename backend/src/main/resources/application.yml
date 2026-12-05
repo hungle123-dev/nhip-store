@@ -62,6 +62,14 @@ springdoc:
 shop:
   catalog:
     max-quantity-per-order: 5 # BR-10 ⚙5
+  storage: # product images, ADR-0012 (R2 in production)
+    endpoint: ${STORAGE_ENDPOINT}
+    region: ${STORAGE_REGION}
+    bucket: ${STORAGE_BUCKET}
+    access-key: ${STORAGE_ACCESS_KEY}
+    secret-key: ${STORAGE_SECRET_KEY}
+    path-style: ${STORAGE_PATH_STYLE:false}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL}
 
 logging:
   level:
