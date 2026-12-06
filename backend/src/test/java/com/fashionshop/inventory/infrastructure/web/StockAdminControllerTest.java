@@ -56,8 +56,7 @@ class StockAdminControllerTest {
         assertThat(result).hasStatus(HttpStatus.CREATED);
         assertThat(result).bodyJson().extractingPath("$.available").isEqualTo(13);
         verify(recordMovement)
-                .execute(new RecordStockMovementCommand(
-                        "RN1024-WHT-42", 5, "RECEIPT", null, "kho1", INTENT));
+                .execute(new RecordStockMovementCommand("RN1024-WHT-42", 5, "RECEIPT", null, "kho1", INTENT));
     }
 
     @Test
