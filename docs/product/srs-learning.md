@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.8 | [SRS](srs.md) v0.11 |
+| Đang review | 0.9 | [SRS](srs.md) v0.12 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -435,7 +435,7 @@ Mọi field đổi tên trong domain sẽ phá client, và aggregate có thể l
   - dùng cờ `boolean published`, `archived`, sinh ra trạng thái ma "vừa published vừa archived";
   - ghi đè `firstPublishedAt` mỗi lần đăng bán. Đã thử phá: bỏ điều kiện `firstPublishedAt == null` thì `CAT19_anArchivedProductComesBackWithItsFirstPublishingTime` đỏ;
   - thêm cột mới mà quên các test dựng trạng thái bằng SQL: `ck_products_first_published_at` bắt chúng ngay.
-- **Kiểm chứng:** `ProductPublishRulesTest#CAT19_aCompleteDraftGoesOnSaleAndRecordsWhen`, `ProductPublishRulesTest#CAT19_anArchivedProductComesBackWithItsFirstPublishingTime`, `ProductPublishApiIT#CAT19_aCompleteProductGoesOnSaleWithANewETag`, `ProductPublishApiIT#CAT19_publishingNeedsTheCurrentETag`, `ProductPublishApiIT#CAT19_theDatabaseRefusesAProductOnSaleWithoutAFirstPublishingTime`
+- **Kiểm chứng:** `ProductPublishRulesTest#CAT19_aCompleteDraftGoesOnSaleAndRecordsWhen`, `ProductPublishRulesTest#CAT19_anArchivedProductComesBackWithItsFirstPublishingTime`, `ProductStatusApiIT#CAT19_aCompleteProductGoesOnSaleWithANewETag`, `ProductStatusApiIT#CAT19_publishingNeedsTheCurrentETag`, `ProductStatusApiIT#CAT19_theDatabaseRefusesAProductOnSaleWithoutAFirstPublishingTime`
 
 <details><summary>Enum + hàm chuyển, hay State pattern với mỗi trạng thái một class?</summary>
 
@@ -462,30 +462,37 @@ Trường này có nghĩa ở 2 trên 3 trạng thái, và đó là trường du
   - gom đủ chỗ thiếu trong domain mà `GlobalExceptionHandler` không gửi `arguments` ra ngoài: client chỉ thấy câu thông báo. Trước slice này handler bỏ `arguments`;
   - đặt từng argument thành một trường riêng của Problem Details: argument tên `status` (đã có ở `SKU_NOT_REMOVABLE`) sẽ đè lên `status` chuẩn. Gom chúng vào một trường `arguments`;
   - luật nằm ở javadoc và migration ("mô tả bắt buộc khi đăng bán") nhưng SRS không ghi. Đọc code cũ trước khi viết luật mới.
-- **Kiểm chứng:** `ProductPublishRulesTest#CAT20_aProductWithoutDescriptionOrColourwayIsRefusedWithBoth`, `ProductPublishRulesTest#CAT20_everyGapOfEveryColourwayComesInOneError`, `ProductPublishRulesTest#CAT20_aColourwayWithNeitherSizeNorImagesListsBoth`, `ProductPublishRulesTest#CAT20_theImageMinimumComesFromThePolicy`, `PublishProductServiceTest#CAT20_anIncompleteProductIsNotSaved`, `ProductPublishApiIT#CAT20_anIncompleteProductIs422ListingEachGapAndStaysADraft`
+- **Kiểm chứng:** `ProductPublishRulesTest#CAT20_aProductWithoutDescriptionOrColourwayIsRefusedWithBoth`, `ProductPublishRulesTest#CAT20_everyGapOfEveryColourwayComesInOneError`, `ProductPublishRulesTest#CAT20_aColourwayWithNeitherSizeNorImagesListsBoth`, `ProductPublishRulesTest#CAT20_theImageMinimumComesFromThePolicy`, `PublishProductServiceTest#CAT20_anIncompleteProductIsNotSaved`, `ProductStatusApiIT#CAT20_anIncompleteProductIs422ListingEachGapAndStaysADraft`
 
 <details><summary>Vì sao gom hết chỗ thiếu thay vì báo cái đầu tiên?</summary>
 
 Mỗi lần thử đăng bán là một vòng mất thời gian của admin. Danh sách đủ cho phép sửa một lần.
 </details>
 
-### CAT-21 · Ngừng bán sản phẩm ⬜ 2b-4b
+### CAT-21 · Ngừng bán sản phẩm ✅
 - **Bài:** G3.05 §3; G3.09 §9
-- **Học được:** ghi nhận sự kiện "đã ngừng bán" để danh sách (BRW-11) và giỏ hàng sau này phản ứng.
-- **Kiểm chứng:** viết ở slice 2b-4.
+- **Học được:** thêm một hành động vào vòng đời chỉ là thêm một dòng vào bảng `StatusChange`; khi nào nên phát domain event và khi nào chưa nên.
+- **Bẫy:**
+  - ngừng bán mà xóa luôn `firstPublishedAt`: đăng bán lại sẽ thành "mới nhất" (BRW-07);
+  - phát event khi chưa có bên nghe: phải đoán dữ liệu và chỗ đặt event (named interface của Modulith) mà không có người dùng thật để kiểm.
+- **Kiểm chứng:** `ProductStatusTransitionTest#CAT21_archivingKeepsTheFirstPublishingTime`, `ArchiveProductServiceTest#CAT21_archivesAndSaves`, `ArchiveProductServiceTest#CAT21_anOutdatedVersionArchivesNothing`, `ProductStatusAdminControllerTest#CAT21_passesTheVersionOnAndAnswers200WithTheNewETag`, `ProductStatusApiIT#CAT21_anArchivedProductComesBackWithItsFirstPublishingTime`, `ProductStatusApiIT#CAT21_archivingNeedsTheCurrentETagAndAnAdmin`
 
 <details><summary>Vì sao ngừng bán mà không xóa sản phẩm?</summary>
 
 Đơn hàng cũ còn trỏ tới nó, và có thể bán lại. Xóa mềm bằng trạng thái giữ được lịch sử.
 </details>
+<details><summary>Thẻ này từng ghi "ghi nhận sự kiện đã ngừng bán". Sao chưa có event?</summary>
 
-### CAT-22 · Chuyển trạng thái sai thì 422 🟡 2b-4b
+G3.09 §9.4: chưa có bên nghe thì chưa thêm event. Bên nghe đầu tiên là read model danh sách (`search`, slice 6). Event đi sang module khác phải nằm trong phần public của catalog, và read model có thể cần một event gộp `ProductStatusChanged` thay vì hai event riêng. Những điều đó chỉ chốt được khi có người dùng thật. `architecture.md` §5 đã ghi `ProductArchived` cạnh `ProductPublished` để slice 6 không quên.
+</details>
+
+### CAT-22 · Chuyển trạng thái sai thì 422 ✅
 - **Bài:** G3.05 §3.3; G5.01 §5.2, §7
 - **Học được:** biến bảng chuyển trạng thái thành test tham số hóa, mỗi ô một test.
 - **Bẫy:**
   - chỉ test đường đi đúng. Lỗi trạng thái hay nằm ở các ô bị cấm;
   - kiểm điều kiện CAT-20 trước trạng thái: đăng bán lại một sản phẩm đang bán mà thiếu ảnh sẽ báo "thiếu ảnh" thay vì "đã đang bán".
-- **Kiểm chứng:** `ProductStatusTransitionTest#CAT22_onlyTheMovesInTheTableAreAllowed` (3 ô đăng bán; 3 ô ngừng bán thêm ở 2b-4b), `ProductStatusTransitionTest#CAT22_publishingAProductOnSaleSaysSoEvenWhenItHasGaps`, `ProductPublishApiIT#CAT22_publishingAProductAlreadyOnSaleIs422`
+- **Kiểm chứng:** `ProductStatusTransitionTest#CAT22_onlyTheMovesInTheTableAreAllowed` (đủ 6 ô; đã thử phá: cho ngừng bán từ `DRAFT` thì ô `DRAFT + ARCHIVE` đỏ), `ProductStatusApiIT#CAT22_archivingADraftOrAnArchivedProductIs422`, `ProductStatusTransitionTest#CAT22_publishingAProductOnSaleSaysSoEvenWhenItHasGaps`, `ProductStatusApiIT#CAT22_publishingAProductAlreadyOnSaleIs422`
 
 <details><summary>Đăng bán sản phẩm đã <code>ACTIVE</code>: vì sao báo lỗi mà không lặng lẽ bỏ qua (idempotent)?</summary>
 
@@ -1219,6 +1226,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.9 | Slice 2b-4b: hoàn tất thẻ CAT-21 (event để sang slice 6, lý do theo G3.09 §9.4), CAT-22 đủ 6 ô | Thẻ phải khớp với code đã viết |
 | 0.8 | Slice 2b-4a: hoàn tất thẻ CAT-19 (bảng chuyển trạng thái, giữ thời điểm đăng bán lần đầu, ràng buộc DB), CAT-20 (gửi `arguments` ra client, luật mô tả bị thiếu trong SRS); CAT-22 xong nửa đăng bán | Thẻ phải khớp với code đã viết |
 | 0.7 | Slice 2b-3c-2: hoàn tất thẻ IMG-08 (outbox để xóa file, bẫy thiếu `@EnableAsync`, listener idempotent) và IMG-10 | Thẻ phải khớp với code đã viết |
 | 0.6 | Thẻ GEN-03: bẫy hai loại exception validate của Spring; GEN-11 thêm test thứ tự kiểm tra | Review toàn bộ code |

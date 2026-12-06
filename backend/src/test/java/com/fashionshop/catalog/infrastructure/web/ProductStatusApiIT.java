@@ -23,9 +23,9 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** CAT-19, CAT-20, CAT-22 over real HTTP and a real database. */
+/** CAT-19 → CAT-22 over real HTTP and a real database. */
 @IntegrationTest
-class ProductPublishApiIT {
+class ProductStatusApiIT {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -35,7 +35,7 @@ class ProductPublishApiIT {
     @Autowired
     JdbcClient jdbc;
 
-    ProductPublishApiIT(@Value("${local.server.port}") int port) {
+    ProductStatusApiIT(@Value("${local.server.port}") int port) {
         var base = RestClient.builder()
                 .baseUrl("http://localhost:" + port + "/api/v1/admin/products")
                 .defaultStatusHandler(HttpStatusCode::isError, (request, response) -> {});
@@ -88,6 +88,53 @@ class ProductPublishApiIT {
         assertThat(again.getStatusCode().value()).isEqualTo(422);
         assertThat(json(again).at("/code").asString()).isEqualTo("INVALID_STATUS_CHANGE");
         assertThat(json(again).at("/arguments/from").asString()).isEqualTo("ACTIVE");
+    }
+
+    /** On sale, off sale, on sale again: the first publishing time never moves (BRW-07). */
+    @Test
+    void CAT21_anArchivedProductComesBackWithItsFirstPublishingTime() {
+        var product = completeProduct();
+        var published = publish(admin, product.id(), "\"5\"");
+        var firstPublishedAt = json(published).at("/firstPublishedAt").asString();
+
+        var archived = archive(admin, product.id(), "\"6\"");
+        var republished = publish(admin, product.id(), "\"7\"");
+
+        assertThat(archived.getStatusCode().value()).isEqualTo(200);
+        assertThat(archived.getHeaders().getETag()).isEqualTo("\"7\"");
+        assertThat(json(archived).at("/status").asString()).isEqualTo("ARCHIVED");
+        assertThat(json(republished).at("/status").asString()).isEqualTo("ACTIVE");
+        assertThat(json(republished).at("/firstPublishedAt").asString()).isEqualTo(firstPublishedAt);
+    }
+
+    @Test
+    void CAT22_archivingADraftOrAnArchivedProductIs422() {
+        var product = completeProduct();
+
+        var draft = archive(admin, product.id(), "\"5\"");
+        publish(admin, product.id(), "\"5\"");
+        archive(admin, product.id(), "\"6\"");
+        var twice = archive(admin, product.id(), "\"7\"");
+
+        assertThat(draft.getStatusCode().value()).isEqualTo(422);
+        assertThat(json(draft).at("/code").asString()).isEqualTo("INVALID_STATUS_CHANGE");
+        assertThat(json(draft).at("/arguments/from").asString()).isEqualTo("DRAFT");
+        assertThat(twice.getStatusCode().value()).isEqualTo(422);
+        assertThat(json(twice).at("/arguments/from").asString()).isEqualTo("ARCHIVED");
+        assertThat(status(product.id())).isEqualTo("ARCHIVED");
+    }
+
+    @Test
+    void CAT21_archivingNeedsTheCurrentETagAndAnAdmin() {
+        var product = completeProduct();
+        publish(admin, product.id(), "\"5\"");
+
+        assertThat(archive(admin, product.id(), null).getStatusCode().value()).isEqualTo(428);
+        assertThat(archive(admin, product.id(), "\"5\"").getStatusCode().value())
+                .isEqualTo(412);
+        assertThat(archive(staff, product.id(), "\"6\"").getStatusCode().value())
+                .isEqualTo(403);
+        assertThat(status(product.id())).isEqualTo("ACTIVE");
     }
 
     @Test
@@ -181,7 +228,16 @@ class ProductPublishApiIT {
     }
 
     private static ResponseEntity<String> publish(RestClient client, String id, @Nullable String ifMatch) {
-        var request = client.post().uri("/" + id + "/publish");
+        return statusAction(client, id, "publish", ifMatch);
+    }
+
+    private static ResponseEntity<String> archive(RestClient client, String id, @Nullable String ifMatch) {
+        return statusAction(client, id, "archive", ifMatch);
+    }
+
+    private static ResponseEntity<String> statusAction(
+            RestClient client, String id, String action, @Nullable String ifMatch) {
+        var request = client.post().uri("/" + id + "/" + action);
         if (ifMatch != null) {
             request.header(HttpHeaders.IF_MATCH, ifMatch);
         }

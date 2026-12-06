@@ -13,7 +13,9 @@ import java.util.Set;
  */
 enum StatusChange {
     /** CAT-19: a draft goes on sale; an archived product comes back. */
-    PUBLISH(ProductStatus.ACTIVE, EnumSet.of(ProductStatus.DRAFT, ProductStatus.ARCHIVED));
+    PUBLISH(ProductStatus.ACTIVE, EnumSet.of(ProductStatus.DRAFT, ProductStatus.ARCHIVED)),
+    /** CAT-21: only a product on sale can be taken off; a draft was never on sale. */
+    ARCHIVE(ProductStatus.ARCHIVED, EnumSet.of(ProductStatus.ACTIVE));
 
     private final ProductStatus target;
     private final Set<ProductStatus> allowedFrom;
