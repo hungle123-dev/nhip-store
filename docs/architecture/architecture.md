@@ -103,9 +103,9 @@ flowchart TB
 
 | Module | Trách nhiệm | Dữ liệu sở hữu | Phát event | Nghe event |
 |---|---|---|---|---|
-| `catalog` | Danh mục, sản phẩm, phối màu, SKU, giá, ảnh, thuộc tính | category, product, product_variant, sku, product_image | `ProductPublished`, `PriceChanged` | — |
+| `catalog` | Danh mục, sản phẩm, phối màu, SKU, giá, ảnh, thuộc tính | category, product, product_variant, sku, product_image | `ProductPublished`, `ProductArchived`, `PriceChanged` | — |
 | `inventory` | Tồn kho theo SKU, **giữ hàng (reservation)**, nhật ký nhập/xuất. API: `reserve`, `commit`, `release`, `restock` | stock_item, stock_reservation, stock_movement | `AvailabilityChanged` (chỉ khi một SKU chuyển còn ↔ hết, hoặc qua ngưỡng "Sắp hết"), `LowStock` | — |
-| `search` | Read model cho danh sách, lọc, tìm kiếm, gợi ý khi gõ | product_search_view | — | `ProductPublished`, `PriceChanged`, `AvailabilityChanged` |
+| `search` | Read model cho danh sách, lọc, tìm kiếm, gợi ý khi gõ | product_search_view | — | `ProductPublished`, `ProductArchived`, `PriceChanged`, `AvailabilityChanged` |
 | `identity` | Tài khoản, đăng nhập, vai trò, sổ địa chỉ, đồng ý chính sách (NFR-11) | app_user, credential, refresh_token, address, consent | `UserRegistered`, `EmailVerificationRequested`, `PasswordResetRequested` | — |
 | `cart` | Giỏ hàng (khách vãng lai + tài khoản), gộp giỏ, wishlist. Gộp giỏ là lời gọi **đồng bộ** `POST /cart/merge` ngay sau khi đăng nhập, để khách thấy giỏ đã gộp ngay | cart, cart_item, wishlist_item | — | — |
 | `pricing` | Tính tổng tiền (BR-03), voucher. API: `quote`, `reserveVoucher`, `releaseVoucher` | voucher, voucher_redemption | — | — |

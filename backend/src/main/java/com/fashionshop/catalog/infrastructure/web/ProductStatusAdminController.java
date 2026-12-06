@@ -1,6 +1,8 @@
 package com.fashionshop.catalog.infrastructure.web;
 
+import com.fashionshop.catalog.application.dto.ArchiveProductCommand;
 import com.fashionshop.catalog.application.dto.PublishProductCommand;
+import com.fashionshop.catalog.application.port.driving.ArchiveProductUseCase;
 import com.fashionshop.catalog.application.port.driving.PublishProductUseCase;
 import com.fashionshop.shared.web.ETags;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 class ProductStatusAdminController {
 
     private final PublishProductUseCase publishProduct;
+    private final ArchiveProductUseCase archiveProduct;
 
-    ProductStatusAdminController(PublishProductUseCase publishProduct) {
+    ProductStatusAdminController(PublishProductUseCase publishProduct, ArchiveProductUseCase archiveProduct) {
         this.publishProduct = publishProduct;
+        this.archiveProduct = archiveProduct;
     }
 
     /** CAT-19: 200 with the product on sale and its new ETag; 422 lists what is missing (CAT-20). */
@@ -37,6 +41,15 @@ class ProductStatusAdminController {
             @PathVariable UUID id,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) @Nullable String ifMatch) {
         var view = publishProduct.execute(new PublishProductCommand(id, ETags.requireVersion(ifMatch)));
+        return ResponseEntity.ok().eTag(ETags.of(view.version())).body(ProductResponse.from(view));
+    }
+
+    /** CAT-21: 200 with the product off sale and its new ETag; a draft or archived product is 422 (CAT-22). */
+    @PostMapping("/archive")
+    ResponseEntity<ProductResponse> archive(
+            @PathVariable UUID id,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) @Nullable String ifMatch) {
+        var view = archiveProduct.execute(new ArchiveProductCommand(id, ETags.requireVersion(ifMatch)));
         return ResponseEntity.ok().eTag(ETags.of(view.version())).body(ProductResponse.from(view));
     }
 }

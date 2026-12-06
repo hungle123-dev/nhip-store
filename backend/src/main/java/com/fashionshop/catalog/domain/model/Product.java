@@ -210,6 +210,15 @@ public final class Product {
     }
 
     /**
+     * CAT-21: takes a product off sale without deleting it: orders still point at it, and it can come back
+     * with {@link #publish}. Its first publishing time stays.
+     */
+    public void archive(Instant now) {
+        status = StatusChange.ARCHIVE.from(status);
+        touch(now);
+    }
+
+    /**
      * The admin edited the version they last saw; reject the change if someone saved in between
      * (lesson G4.07 5.4). The database check at flush still catches two saves racing past this line.
      */

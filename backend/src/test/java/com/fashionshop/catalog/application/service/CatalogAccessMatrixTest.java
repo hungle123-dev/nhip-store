@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import com.fashionshop.catalog.application.dto.AddImageCommand;
 import com.fashionshop.catalog.application.dto.AddSkuCommand;
 import com.fashionshop.catalog.application.dto.AddVariantCommand;
+import com.fashionshop.catalog.application.dto.ArchiveProductCommand;
 import com.fashionshop.catalog.application.dto.ChangeVariantPriceCommand;
 import com.fashionshop.catalog.application.dto.CreateProductCommand;
 import com.fashionshop.catalog.application.dto.ProductListQuery;
@@ -24,6 +25,7 @@ import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.application.port.driving.AddImageUseCase;
 import com.fashionshop.catalog.application.port.driving.AddSkuUseCase;
 import com.fashionshop.catalog.application.port.driving.AddVariantUseCase;
+import com.fashionshop.catalog.application.port.driving.ArchiveProductUseCase;
 import com.fashionshop.catalog.application.port.driving.ChangeVariantPriceUseCase;
 import com.fashionshop.catalog.application.port.driving.CreateProductUseCase;
 import com.fashionshop.catalog.application.port.driving.ProductQueryUseCase;
@@ -181,7 +183,12 @@ class CatalogAccessMatrixTest {
                     PublishProductUseCase.class,
                     "execute",
                     WRITE,
-                    ctx -> ctx.getBean(PublishProductUseCase.class).execute(new PublishProductCommand(PRODUCT, 0))));
+                    ctx -> ctx.getBean(PublishProductUseCase.class).execute(new PublishProductCommand(PRODUCT, 0))),
+            new Row(
+                    ArchiveProductUseCase.class,
+                    "execute",
+                    WRITE,
+                    ctx -> ctx.getBean(ArchiveProductUseCase.class).execute(new ArchiveProductCommand(PRODUCT, 0))));
 
     @Autowired
     ApplicationContext context;
@@ -278,7 +285,8 @@ class CatalogAccessMatrixTest {
         AddImageService.class,
         ReorderImagesService.class,
         RemoveImageService.class,
-        PublishProductService.class
+        PublishProductService.class,
+        ArchiveProductService.class
     })
     static class Services {
 

@@ -33,7 +33,8 @@ class ProductStatusTransitionTest {
     private static final Instant LATER = NOW.plus(Duration.ofDays(1));
 
     enum Action {
-        PUBLISH((product, now) -> product.publish(POLICY, now));
+        PUBLISH((product, now) -> product.publish(POLICY, now)),
+        ARCHIVE(Product::archive);
 
         private final BiConsumer<Product, Instant> apply;
 
@@ -47,7 +48,10 @@ class ProductStatusTransitionTest {
         return Stream.of(
                 arguments(DRAFT, Action.PUBLISH, ACTIVE),
                 arguments(ACTIVE, Action.PUBLISH, null),
-                arguments(ARCHIVED, Action.PUBLISH, ACTIVE));
+                arguments(ARCHIVED, Action.PUBLISH, ACTIVE),
+                arguments(DRAFT, Action.ARCHIVE, null),
+                arguments(ACTIVE, Action.ARCHIVE, ARCHIVED),
+                arguments(ARCHIVED, Action.ARCHIVE, null));
     }
 
     @ParameterizedTest(name = "{0} + {1} -> {2}")
@@ -59,6 +63,7 @@ class ProductStatusTransitionTest {
         if (to != null) {
             action.apply.accept(product, LATER);
             assertThat(product.status()).isEqualTo(to);
+            assertThat(product.updatedAt()).isEqualTo(LATER);
             return;
         }
         assertThatThrownBy(() -> action.apply.accept(product, LATER))
@@ -71,6 +76,17 @@ class ProductStatusTransitionTest {
                 });
         assertThat(product.status()).isEqualTo(from);
         assertThat(product.updatedAt()).isEqualTo(updatedAt);
+    }
+
+    /** Taking a product off sale does not make it new again when it comes back (BRW-07). */
+    @Test
+    void CAT21_archivingKeepsTheFirstPublishingTime() {
+        var product = as(publishableDraft(), ACTIVE, NOW);
+
+        product.archive(LATER);
+
+        assertThat(product.status()).isEqualTo(ARCHIVED);
+        assertThat(product.firstPublishedAt()).contains(NOW);
     }
 
     /** A wrong move is reported as such, even when the product also has gaps (CAT-22 before CAT-20). */
