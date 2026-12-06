@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.12 | Slice 2b-4b: ngừng bán (CAT-21, CAT-22 ✅); US-22 xong | Tiếp theo: tồn kho (slice 3, chốt Q-S3, Q-S4) |
+| Đang review | 0.13 | Slice 3a: nhập và điều chỉnh tồn (INV-01 → INV-06, INV-08 ✅); chốt Q-S3, Q-S4 | Tiếp theo: idempotency key (3b) |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -210,16 +210,16 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 
 | ID | Yêu cầu | Nguồn | Kiểm chứng | TT |
 |---|---|---|---|---|
-| INV-01 | **Khi** STAFF hoặc ADMIN nhập hàng cho một SKU với số lượng nguyên dương, hệ thống phải cộng số đó vào tồn thực. | US-23 | — | ⬜ 3 |
-| INV-02 | **Khi** STAFF/ADMIN điều chỉnh tồn một SKU với một số nguyên khác 0 (âm là giảm), hệ thống phải cộng số đó vào tồn thực. | US-23 | — | ⬜ 3 |
-| INV-03 | Mỗi lần nhập hoặc điều chỉnh phải có lý do thuộc danh sách `RECEIPT` (nhập hàng), `STOCKTAKE` (kiểm kê), `DAMAGED` (hư hỏng), `RETURNED` (hàng trả về), `OTHER`. Với `OTHER` thì ghi chú 1–500 ký tự là bắt buộc; các lý do khác ghi chú là tùy chọn. | US-23 | — | ⬜ 3 |
-| INV-04 | **Nếu** một lần điều chỉnh làm tồn thực nhỏ hơn số đang giữ (hoặc nhỏ hơn 0), **thì** hệ thống phải từ chối với 422 `STOCK_BELOW_RESERVED` và không đổi gì. | NFR-01 | — | ⬜ 3 |
-| INV-05 | **Khi** tồn của một SKU thay đổi vì bất kỳ lý do nào, hệ thống phải ghi một dòng nhật ký gồm: SKU, số thay đổi, tồn thực sau thay đổi, lý do, ghi chú, người thực hiện, thời điểm. Nhật ký chỉ được ghi thêm, không sửa, không xóa. | US-23 | — | ⬜ 3 |
-| INV-06 | **Khi** hai lần điều chỉnh cùng một SKU xảy ra cùng lúc, hệ thống phải áp dụng cả hai, không mất lần nào, và tồn thực cuối cùng bằng tổng các thay đổi. | NFR-01 | — | ⬜ 3 |
-| INV-07 | **Nếu** request nhập hoặc điều chỉnh mang `Idempotency-Key` đã được dùng với cùng nội dung, **thì** hệ thống phải trả lại kết quả cũ mà không áp dụng lần nữa. Cùng key mà nội dung khác thì trả 422 `IDEMPOTENCY_KEY_REUSED`. | Kiến trúc §8 | — | ⬜ 3 |
-| INV-08 | **Nếu** mã SKU không tồn tại trong catalog, **thì** hệ thống phải từ chối nhập hoặc điều chỉnh với 404 `SKU_NOT_FOUND`. | US-23 | — | ⬜ 3 |
-| INV-09 | STAFF/ADMIN phải xem được tồn thực, đang giữ, có thể bán của một SKU và nhật ký của nó (mới nhất trước, phân trang). | US-23 | — | ⬜ 3 |
-| INV-10 | STAFF/ADMIN phải xem được danh sách SKU có số có thể bán ≤ ⚙5 (ngưỡng cảnh báo), sắp tăng dần theo số có thể bán. | BR-25, US-25 | — | ⬜ 3 |
+| INV-01 | **Khi** STAFF hoặc ADMIN nhập hàng cho một SKU với số lượng nguyên dương, hệ thống phải cộng số đó vào tồn thực. | US-23 | `StockChangeTest#INV01_aReceiptAddsStock`, `StockAdminControllerTest#INV01_passesTheChangeAndTheSignedInUserOnAndAnswers201`, `StockApiIT#INV01_INV02_staffReceivesThenAdjustsAndEachAnswerCarriesTheNewStock` | ✅ |
+| INV-02 | **Khi** STAFF/ADMIN điều chỉnh tồn một SKU với một số nguyên khác 0 (âm là giảm), hệ thống phải cộng số đó vào tồn thực. | US-23 | `StockChangeTest#INV02_anAdjustmentMayAddOrTakeAway`, `StockChangeTest#INV02_aChangeOfZeroIsRefused`, `StockApiIT#INV01_INV02_staffReceivesThenAdjustsAndEachAnswerCarriesTheNewStock` | ✅ |
+| INV-03 | Mỗi lần nhập hoặc điều chỉnh phải có lý do thuộc danh sách `RECEIPT` (nhập hàng), `STOCKTAKE` (kiểm kê), `DAMAGED` (hư hỏng), `RETURNED` (hàng trả về), `OTHER`. Với `OTHER` thì ghi chú 1–500 ký tự là bắt buộc; các lý do khác ghi chú là tùy chọn. | US-23 | `StockChangeTest#INV03_aReceiptNeverTakesStockAway`, `StockChangeTest#INV03_otherNeedsANote`, `StockAdminControllerTest#INV03_anUnknownReasonOrALongNoteIs400`, `StockApiIT#INV03_otherWithoutANoteIs422` | ✅ |
+| INV-04 | **Nếu** một lần điều chỉnh làm tồn thực nhỏ hơn số đang giữ (hoặc nhỏ hơn 0), **thì** hệ thống phải từ chối với 422 `STOCK_BELOW_RESERVED` và không đổi gì. | NFR-01 | `RecordStockMovementServiceTest#INV04_aRefusedUpdateBecomesStockBelowReserved`, `StockApiIT#INV04_goingBelowZeroIs422AndChangesNothing`, `StockApiIT#INV04_goingBelowWhatIsReservedIs422`, `StockApiIT#INV04_aFirstChangeThatGoesNegativeLeavesNoRow` | ✅ |
+| INV-05 | **Khi** tồn của một SKU thay đổi vì bất kỳ lý do nào, hệ thống phải ghi một dòng nhật ký gồm: SKU, số thay đổi, tồn thực sau thay đổi, lý do, ghi chú, người thực hiện, thời điểm. Nhật ký chỉ được ghi thêm, không sửa, không xóa. | US-23 | `RecordStockMovementServiceTest#INV05_writesWhoWhatWhyAndWhenAndAnswersTheNewStock`, `StockApiIT#INV05_eachChangeLeavesOneLedgerLineWithEveryField`, `StockApiIT#INV05_theLedgerCannotBeChangedOrDeleted` | ✅ |
+| INV-06 | **Khi** hai lần điều chỉnh cùng một SKU xảy ra cùng lúc, hệ thống phải áp dụng cả hai, không mất lần nào, và tồn thực cuối cùng bằng tổng các thay đổi. | NFR-01 | `StockApiIT#INV06_fiftyChangesAtOnceAreAllKept` | ✅ |
+| INV-07 | Request nhập hoặc điều chỉnh phải mang `Idempotency-Key`; thiếu thì hệ thống trả 400 `IDEMPOTENCY_KEY_REQUIRED`. **Nếu** key đã được dùng với cùng nội dung, **thì** hệ thống phải trả lại kết quả cũ mà không áp dụng lần nữa. Cùng key mà nội dung khác thì trả 422 `IDEMPOTENCY_KEY_REUSED`. | Kiến trúc §8 | — | ⬜ 3b |
+| INV-08 | **Nếu** mã SKU không tồn tại trong catalog, **thì** hệ thống phải từ chối nhập hoặc điều chỉnh với 404 `SKU_NOT_FOUND`. | US-23 | `RecordStockMovementServiceTest#INV08_anUnknownSizeIs404AndNothingIsWritten`, `StockApiIT#INV08_aSizeTheCatalogDoesNotKnowIs404` | ✅ |
+| INV-09 | STAFF/ADMIN phải xem được tồn thực, đang giữ, có thể bán của một SKU và nhật ký của nó (mới nhất trước, phân trang). | US-23 | — | ⬜ 3c |
+| INV-10 | STAFF/ADMIN phải xem được danh sách SKU có số có thể bán ≤ ⚙5 (ngưỡng cảnh báo), sắp tăng dần theo số có thể bán. | BR-25, US-25 | — | ⬜ 3c |
 | INV-11 | Hệ thống phải cho khách biết tình trạng từng size của một phối màu theo ba mức, **không bao giờ** trả số lượng thật: `IN_STOCK` (có thể bán > ⚙3), `LOW_STOCK` (1 → ⚙3), `OUT_OF_STOCK` (0). | BR-25, US-07 | — | ⬜ 4 |
 | INV-12 | Tình trạng size cho khách phải phản ánh tồn hiện tại ngay khi đọc, không lấy từ bản sao có độ trễ. | Kiến trúc §9 | — | ⬜ 4 |
 | ~~INV-13~~ | ~~Báo cho các phần đọc dữ liệu khi một SKU đổi mức tồn.~~ **Bỏ ở v0.2:** cùng lý do với CAT-23; kết quả nằm ở BRW-04 và BRW-11. | — | — | — |
@@ -287,8 +287,8 @@ Những chỗ PRD chưa nói đủ để viết yêu cầu. Mỗi câu có **đ�
 |---|---|---|---|---|
 | Q-S1 | Điều kiện để đăng bán là gì? | Mỗi phối màu có ≥ 1 size và ≥ ⚙3 ảnh (lấy mức tối thiểu của BR-63). Xóa ảnh xuống dưới mức đó khi đang bán thì bị chặn (IMG-08). | 2b-4 | **Đã chốt** (v0.4) theo đề xuất |
 | Q-S2 | Ảnh lưu ở đâu khi chạy demo (chi phí ≤ 10 USD/tháng)? | Đây là câu hỏi thiết kế: viết ADR trong slice 2b. SRS chỉ yêu cầu IMG-01, IMG-09. | 2b-3 | **Đã chốt** (v0.4): ảnh đi qua backend, vì IMG-02, IMG-03 đòi kiểm tra cỡ và nội dung file **trước** khi lưu, điều URL ký sẵn (presigned) không làm được. Chi tiết ở ADR-0012 (2b-3) |
-| Q-S3 | Tồn kho kiểm tra SKU có tồn tại bằng cách nào (INV-08), khi `inventory` hiện không phụ thuộc `catalog`? | Thiết kế: `inventory` gọi API công khai của `catalog` (catalog không biết inventory, nên không có vòng). Ghi vào kiến trúc §5 trong slice 3. | 3 | Mở |
-| Q-S4 | Nhập/điều chỉnh tồn có cần `Idempotency-Key` không (INV-07)? | Có: bấm "Lưu" hai lần sẽ nhập kho hai lần, sai số thật. | 3 | Mở |
+| Q-S3 | Tồn kho kiểm tra SKU có tồn tại bằng cách nào (INV-08), khi `inventory` hiện không phụ thuộc `catalog`? | Thiết kế: `inventory` gọi API công khai của `catalog` (catalog không biết inventory, nên không có vòng). Ghi vào kiến trúc §5 trong slice 3. | 3 | **Đã chốt** (v0.13) theo đề xuất: gọi đồng bộ `catalog.CatalogApi`; lý do và các phương án ở ADR-0013 |
+| Q-S4 | Nhập/điều chỉnh tồn có cần `Idempotency-Key` không (INV-07)? | Có: bấm "Lưu" hai lần sẽ nhập kho hai lần, sai số thật. | 3 | **Đã chốt** (v0.13): **bắt buộc**, thiếu key thì 400 `IDEMPOTENCY_KEY_REQUIRED` (INV-07) |
 | Q-S5 | Độ trễ cho phép của danh sách (BRW-11)? | ⚙10 giây. Trang chi tiết luôn đọc tồn thật (INV-12), nên khách không đặt được size đã hết. | 6 | Mở |
 | Q-S6 | "Bán chạy" tính thế nào khi M2 chưa có đơn hàng (đơn hàng có từ M3)? | Số cái đã bán trong ⚙30 ngày. Trước M3 mọi sản phẩm bằng 0, nên thứ tự rơi về mới nhất; dữ liệu demo (phụ lục F) sẽ có đơn để thử. | 6 | Mở |
 
@@ -349,7 +349,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 | Story | Yêu cầu SRS | Đã có test |
 |---|---|---|
 | US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 38 / 38 |
-| US-23 | INV-01 → INV-10 | 0 / 10 |
+| US-23 | INV-01 → INV-10 | 7 / 10 |
 | US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 2 / 9 |
 | US-06 | PDP-01, PDP-02 | 0 / 2 |
 | US-01 | NAV-01 → NAV-04 | 0 / 4 |
@@ -360,6 +360,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.13 | Slice 3a: INV-01 → INV-06, INV-08 ✅. Chốt Q-S3 (gọi `catalog.CatalogApi`, ADR-0013) và Q-S4 (`Idempotency-Key` bắt buộc; INV-07 viết lại). Tách slice 3 thành 3a (nhập, điều chỉnh), 3b (INV-07), 3c (INV-09, INV-10) | Cả slice 3 trong một PR quá 400 dòng |
 | 0.12 | Slice 2b-4b: CAT-21, CAT-22 ✅; US-22 đủ 38/38. Event "đã ngừng bán" để sang slice 6, cùng read model sẽ nghe nó (G3.09 §9.4). `Clock` của ứng dụng đếm theo micro giây cho khớp `TIMESTAMPTZ`: trước đó response có thể trả thời điểm khác với thời điểm đã lưu | Chưa có bên nghe thì chưa phát event; test tích hợp bắt được lệch độ chính xác của thời gian |
 | 0.11 | Slice 2b-4a: CAT-19, CAT-20 ✅, CAT-22 🟡 (còn nửa ngừng bán). CAT-20 thêm điều kiện có mô tả (PDP-01 hiển thị mô tả; javadoc và migration đã ghi luật này nhưng SRS thiếu). CAT-19 ghi thời điểm đăng bán lần đầu cho BRW-07. GEN-01 thêm `arguments` | Client cần biết thiếu gì mà không phải đọc thông điệp |
 | 0.10 | Slice 2b-3c-2: IMG-08, IMG-10 ✅. ⚙3 ảnh tối thiểu thành cấu hình `shop.catalog.min-images-per-variant`, dùng lại cho CAT-20. File của ảnh bị xóa được xóa sau commit qua outbox của Spring Modulith (ADR-0004). Sửa số đếm US-22 (bản 0.8 quên tăng) | Hết nhóm IMG |

@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/stock/{skuCode}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -359,6 +375,31 @@ export interface components {
             size: string;
             /** Format: int32 */
             sizeOrder: number;
+        };
+        StockMovementRequest: {
+            /** Format: int32 */
+            change: number;
+            note?: string;
+            /** @enum {string} */
+            reason: "RECEIPT" | "STOCKTAKE" | "DAMAGED" | "RETURNED" | "OTHER";
+        };
+        StockMovementResponse: {
+            actor: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: int32 */
+            available: number;
+            /** Format: int32 */
+            change: number;
+            id: string;
+            note?: string;
+            /** Format: int32 */
+            onHand: number;
+            /** @enum {string} */
+            reason: "RECEIPT" | "STOCKTAKE" | "DAMAGED" | "RETURNED" | "OTHER";
+            /** Format: int32 */
+            reserved: number;
+            skuCode: string;
         };
         UpdateVariantRequest: {
             /** @enum {string} */
@@ -750,6 +791,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                skuCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockMovementRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockMovementResponse"];
+                };
             };
         };
     };

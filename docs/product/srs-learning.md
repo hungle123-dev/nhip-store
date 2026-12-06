@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.9 | [SRS](srs.md) v0.12 |
+| Đang review | 0.10 | [SRS](srs.md) v0.13 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -770,53 +770,54 @@ Danh sách ảnh là một phần của aggregate (luật 3–8 ảnh, thứ t�
 
 ## 4. Tồn kho (INV)
 
-### INV-01 · Nhập hàng ⬜ 3
+### INV-01 · Nhập hàng ✅
 - **Bài:** G4.07 §4; G4.06 §5.5
 - **Học được:** cộng tồn bằng một câu `UPDATE ... SET on_hand = on_hand + ?`, không đọc rồi ghi.
 - **Bẫy:** đọc tồn vào Java, cộng, rồi ghi lại. Hai lần nhập cùng lúc làm mất một lần.
-- **Kiểm chứng:** viết ở slice 3.
+- **Kiểm chứng:** `StockChangeTest#INV01_aReceiptAddsStock`, `StockApiIT#INV01_INV02_staffReceivesThenAdjustsAndEachAnswerCarriesTheNewStock`
 
 <details><summary>Vì sao <code>on_hand = on_hand + 5</code> trong SQL an toàn mà <code>setOnHand(get + 5)</code> thì không?</summary>
 
 Câu SQL đọc và ghi trong một bước, dưới khóa dòng; lần ghi thứ hai chờ lần đầu commit rồi cộng trên giá trị mới (G4.07 §4.3). Bản Java đọc ở hai thời điểm khác nhau (G0.15 §4).
 </details>
 
-### INV-02 · Điều chỉnh tồn ⬜ 3
+### INV-02 · Điều chỉnh tồn ✅
 - **Bài:** G0.15 §4; G4.07 §4
 - **Học được:** dùng chung một cơ chế cập nhật có điều kiện cho số dương và số âm.
-- **Kiểm chứng:** viết ở slice 3.
+- **Kiểm chứng:** `StockChangeTest#INV02_anAdjustmentMayAddOrTakeAway`, `StockChangeTest#INV02_aChangeOfZeroIsRefused`, `StockApiIT#INV01_INV02_staffReceivesThenAdjustsAndEachAnswerCarriesTheNewStock`
 
 <details><summary>Vì sao gửi "số thay đổi" (+3, −2) mà không gửi "tồn mới" (= 15)?</summary>
 
 "Tồn mới" ghi đè: hai người cùng điều chỉnh thì một người mất. "Số thay đổi" cộng dồn được và để lại nhật ký có nghĩa.
 </details>
 
-### INV-03 · Lý do điều chỉnh ⬜ 3
+### INV-03 · Lý do điều chỉnh ✅
 - **Bài:** G0.01 §5; G0.03 §6.2
 - **Học được:** mô hình lý do bằng enum, và luật "ghi chú bắt buộc khi `OTHER`" trong một value object.
-- **Kiểm chứng:** viết ở slice 3.
+- **Bẫy:** để `RECEIPT` nhận số âm: "nhập hàng −5" làm báo cáo nhập kho sai. `StockChange` chặn luôn.
+- **Kiểm chứng:** `StockChangeTest#INV03_aReceiptNeverTakesStockAway`, `StockChangeTest#INV03_otherNeedsANote`, `StockAdminControllerTest#INV03_anUnknownReasonOrALongNoteIs400`, `StockApiIT#INV03_otherWithoutANoteIs422`
 
 <details><summary>Vì sao enum mà không cho gõ tự do?</summary>
 
 Báo cáo cần đếm theo lý do (bao nhiêu hàng hư hỏng tháng này). Chữ tự do thì "hỏng", "hư", "damaged" thành ba nhóm.
 </details>
 
-### INV-04 · Không giảm dưới số đang giữ ⬜ 3
+### INV-04 · Không giảm dưới số đang giữ ✅
 - **Bài:** G4.07 §4.4; G4.06 §7.1
 - **Học được:** viết điều kiện vào `WHERE` (`on_hand + ? >= reserved`) và kiểm số dòng bị ảnh hưởng để biết thành công hay bị từ chối.
 - **Bẫy:** không kiểm số dòng. `UPDATE` không khớp dòng nào vẫn chạy "thành công".
-- **Kiểm chứng:** viết ở slice 3.
+- **Kiểm chứng:** `RecordStockMovementServiceTest#INV04_aRefusedUpdateBecomesStockBelowReserved`, `StockApiIT#INV04_goingBelowZeroIs422AndChangesNothing`, `StockApiIT#INV04_goingBelowWhatIsReservedIs422`, `StockApiIT#INV04_aFirstChangeThatGoesNegativeLeavesNoRow`
 
 <details><summary>Số dòng bằng 0 có thể vì hai lý do. Phân biệt thế nào?</summary>
 
 SKU không tồn tại, hoặc điều kiện tồn bị vi phạm. Đọc lại dòng đó (hoặc kiểm SKU trước) để trả 404 hay 422 cho đúng.
 </details>
 
-### INV-05 · Nhật ký tồn kho chỉ ghi thêm ⬜ 3
+### INV-05 · Nhật ký tồn kho chỉ ghi thêm ✅
 - **Bài:** G4.06 §2, §3; G7.01 §5
 - **Học được:** ghi nhật ký trong cùng transaction với thay đổi tồn, để không bao giờ có một bên mà thiếu bên kia.
 - **Bẫy:** ghi nhật ký sau commit. Crash ở giữa là tồn đổi mà không có dấu vết.
-- **Kiểm chứng:** viết ở slice 3.
+- **Kiểm chứng:** `RecordStockMovementServiceTest#INV05_writesWhoWhatWhyAndWhenAndAnswersTheNewStock`, `StockApiIT#INV05_eachChangeLeavesOneLedgerLineWithEveryField`, `StockApiIT#INV05_theLedgerCannotBeChangedOrDeleted` (trigger chặn `UPDATE`, `DELETE`, `TRUNCATE`)
 
 <details><summary>Có nhật ký rồi, sao còn lưu cột <code>on_hand</code>?</summary>
 
@@ -827,11 +828,11 @@ Cộng toàn bộ nhật ký mỗi lần đọc thì chậm dần. Cột `on_han
 Ở code (không có use case sửa) và ở database (quyền chỉ `INSERT` cho user của app, hoặc trigger chặn). Chỉ chặn ở code thì script tay vẫn sửa được.
 </details>
 
-### INV-06 · Điều chỉnh đồng thời không mất ⬜ 3
+### INV-06 · Điều chỉnh đồng thời không mất ✅
 - **Bài:** G0.15 §2, §4; G5.03 §7; G4.06 §5.5
 - **Học được:** viết test nhiều luồng với `CountDownLatch` trên PostgreSQL thật, và kiểm tổng cuối cùng.
 - **Bẫy:** test bằng H2 hoặc mock. Khóa dòng là hành vi của database thật.
-- **Kiểm chứng:** viết ở slice 3.
+- **Kiểm chứng:** `StockApiIT#INV06_fiftyChangesAtOnceAreAllKept`. Đã thử phá: đổi adapter sang đọc `on_hand` rồi ghi tổng mới thì test đỏ, 121 thay vì 125 (mất 4 trên 50 thay đổi).
 
 <details><summary>Sản phẩm dùng optimistic lock, sao tồn kho lại không?</summary>
 
@@ -840,6 +841,10 @@ Tồn kho bị ghi rất thường xuyên và cùng lúc (nhập kho, đặt hà
 <details><summary>Test 50 luồng chạy xanh có đủ không?</summary>
 
 Chưa phải chứng minh (G5.03 §7.3). Nhưng nếu bỏ điều kiện nguyên tử đi mà test vẫn xanh thì test vô dụng: hãy thử phá code để chắc test bắt được lỗi.
+</details>
+<details><summary>SKU chưa từng nhập kho thì <code>UPDATE</code> không có dòng nào để khóa. Làm sao?</summary>
+
+Trước câu `UPDATE`, chạy `INSERT ... VALUES (sku, 0, 0) ON CONFLICT DO NOTHING`. Hai lần nhập đầu tiên cùng lúc: một bên insert, bên kia không làm gì, rồi cả hai cùng `UPDATE` trên một dòng có khóa. Nếu thay đổi bị từ chối, transaction rollback luôn dòng 0 vừa tạo (`StockApiIT#INV04_aFirstChangeThatGoesNegativeLeavesNoRow`).
 </details>
 
 ### INV-07 · Idempotency key ⬜ 3
@@ -857,15 +862,19 @@ Sửa sản phẩm đã có `If-Match`: gửi lại lần hai bị 412 vì phiê
 Cả hai chưa thấy key. Unique constraint trên key chặn request thứ hai; request đó chờ hoặc nhận 409 (G4.12 §6.4).
 </details>
 
-### INV-08 · SKU phải có trong catalog ⬜ 3
+### INV-08 · SKU phải có trong catalog ✅
 - **Bài:** G3.08 §3.2, §3.4; G3.09 §11.4
 - **Học được:** để module `inventory` hỏi `catalog` qua API công khai của module, không đọc bảng của nó.
 - **Bẫy:** `JOIN` thẳng sang bảng `skus` của catalog. Chạy được hôm nay, nhưng hai module đã dính chặt vào nhau.
-- **Kiểm chứng:** viết ở slice 3; `ModularityTest`.
+- **Kiểm chứng:** `RecordStockMovementServiceTest#INV08_anUnknownSizeIs404AndNothingIsWritten`, `StockApiIT#INV08_aSizeTheCatalogDoesNotKnowIs404`, `ModularityTest`
 
 <details><summary>Vì sao không dùng khóa ngoại từ <code>stock</code> sang <code>skus</code>?</summary>
 
-Khóa ngoại là cách đơn giản nhất, nhưng buộc hai module chung một database mãi mãi. SRS để câu hỏi này cho Q-S3; hãy cân nhắc và ghi lý do vào ADR.
+Khóa ngoại là cách đơn giản nhất, nhưng buộc hai module chung một database mãi mãi. SRS để câu hỏi này cho Q-S3; hãy cân nhắc và ghi lý do vào ADR. Đã chốt ở ADR-0013: hỏi qua `catalog.CatalogApi`.
+</details>
+<details><summary>Kiểm SKU trước hay kiểm số thay đổi trước?</summary>
+
+SKU trước. SKU nằm trên URL: tài nguyên không có thì trả 404, dù body sai gì. Kiểm body trước thì một mã SKU gõ sai lại nhận về "số thay đổi phải khác 0", làm người dùng sửa nhầm chỗ.
 </details>
 
 ### INV-09 · Xem tồn và nhật ký ⬜ 3
@@ -1226,6 +1235,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.10 | Slice 3a: hoàn tất thẻ INV-01 → INV-06, INV-08 (thử phá INV-06, dòng tồn đầu tiên, thứ tự 404 trước 422) | Thẻ phải khớp với code đã viết |
 | 0.9 | Slice 2b-4b: hoàn tất thẻ CAT-21 (event để sang slice 6, lý do theo G3.09 §9.4), CAT-22 đủ 6 ô | Thẻ phải khớp với code đã viết |
 | 0.8 | Slice 2b-4a: hoàn tất thẻ CAT-19 (bảng chuyển trạng thái, giữ thời điểm đăng bán lần đầu, ràng buộc DB), CAT-20 (gửi `arguments` ra client, luật mô tả bị thiếu trong SRS); CAT-22 xong nửa đăng bán | Thẻ phải khớp với code đã viết |
 | 0.7 | Slice 2b-3c-2: hoàn tất thẻ IMG-08 (outbox để xóa file, bẫy thiếu `@EnableAsync`, listener idempotent) và IMG-10 | Thẻ phải khớp với code đã viết |
