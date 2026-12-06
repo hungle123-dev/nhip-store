@@ -1,12 +1,14 @@
 package com.fashionshop.inventory.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 
 import com.fashionshop.catalog.CatalogApi;
 import com.fashionshop.inventory.application.dto.RecordStockMovementCommand;
 import com.fashionshop.inventory.application.port.driven.StockRepositoryPort;
 import com.fashionshop.inventory.application.port.driving.RecordStockMovementUseCase;
+import com.fashionshop.shared.application.IdempotencyStore;
 import com.fashionshop.shared.security.Roles;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -16,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -65,7 +68,8 @@ class InventoryAccessMatrixTest {
             "execute",
             STAFF_WORK,
             ctx -> ctx.getBean(RecordStockMovementUseCase.class)
-                    .execute(new RecordStockMovementCommand("RN1024-WHT-42", 1, "RECEIPT", null, "u1"))));
+                    .execute(new RecordStockMovementCommand(
+                            "RN1024-WHT-42", 1, "RECEIPT", null, "u1", UUID.randomUUID()))));
 
     @Autowired
     ApplicationContext context;
@@ -157,6 +161,12 @@ class InventoryAccessMatrixTest {
         @Bean
         StockRepositoryPort stock() {
             return mock(StockRepositoryPort.class);
+        }
+
+        /** Claims every key as new, so the call goes through to the guarded work. */
+        @Bean
+        IdempotencyStore idempotency() {
+            return mock(IdempotencyStore.class, CALLS_REAL_METHODS);
         }
 
         @Bean

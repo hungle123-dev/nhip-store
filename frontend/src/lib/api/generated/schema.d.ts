@@ -797,7 +797,10 @@ export interface operations {
     record: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description A UUID made once per change and sent again on every retry */
+                "Idempotency-Key": string | null;
+            };
             path: {
                 skuCode: string;
             };

@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.13 | Slice 3a: nhập và điều chỉnh tồn (INV-01 → INV-06, INV-08 ✅); chốt Q-S3, Q-S4 | Tiếp theo: idempotency key (3b) |
+| Đang review | 0.14 | Slice 3b: idempotency key cho nhập và điều chỉnh tồn (INV-07 ✅, ADR-0014) | Tiếp theo: xem tồn và hàng sắp hết (3c) |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -216,7 +216,7 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | INV-04 | **Nếu** một lần điều chỉnh làm tồn thực nhỏ hơn số đang giữ (hoặc nhỏ hơn 0), **thì** hệ thống phải từ chối với 422 `STOCK_BELOW_RESERVED` và không đổi gì. | NFR-01 | `RecordStockMovementServiceTest#INV04_aRefusedUpdateBecomesStockBelowReserved`, `StockApiIT#INV04_goingBelowZeroIs422AndChangesNothing`, `StockApiIT#INV04_goingBelowWhatIsReservedIs422`, `StockApiIT#INV04_aFirstChangeThatGoesNegativeLeavesNoRow` | ✅ |
 | INV-05 | **Khi** tồn của một SKU thay đổi vì bất kỳ lý do nào, hệ thống phải ghi một dòng nhật ký gồm: SKU, số thay đổi, tồn thực sau thay đổi, lý do, ghi chú, người thực hiện, thời điểm. Nhật ký chỉ được ghi thêm, không sửa, không xóa. | US-23 | `RecordStockMovementServiceTest#INV05_writesWhoWhatWhyAndWhenAndAnswersTheNewStock`, `StockApiIT#INV05_eachChangeLeavesOneLedgerLineWithEveryField`, `StockApiIT#INV05_theLedgerCannotBeChangedOrDeleted` | ✅ |
 | INV-06 | **Khi** hai lần điều chỉnh cùng một SKU xảy ra cùng lúc, hệ thống phải áp dụng cả hai, không mất lần nào, và tồn thực cuối cùng bằng tổng các thay đổi. | NFR-01 | `StockApiIT#INV06_fiftyChangesAtOnceAreAllKept` | ✅ |
-| INV-07 | Request nhập hoặc điều chỉnh phải mang `Idempotency-Key`; thiếu thì hệ thống trả 400 `IDEMPOTENCY_KEY_REQUIRED`. **Nếu** key đã được dùng với cùng nội dung, **thì** hệ thống phải trả lại kết quả cũ mà không áp dụng lần nữa. Cùng key mà nội dung khác thì trả 422 `IDEMPOTENCY_KEY_REUSED`. | Kiến trúc §8 | — | ⬜ 3b |
+| INV-07 | Request nhập hoặc điều chỉnh phải mang `Idempotency-Key`; thiếu thì hệ thống trả 400 `IDEMPOTENCY_KEY_REQUIRED`. **Nếu** key đã được dùng với cùng nội dung, **thì** hệ thống phải trả lại kết quả cũ mà không áp dụng lần nữa. Cùng key mà nội dung khác thì trả 422 `IDEMPOTENCY_KEY_REUSED`. | Kiến trúc §8 | `IdempotentRequestTest#INV07_fieldsCannotRunIntoEachOther`, `RecordStockMovementServiceTest#INV07_aRetryGetsTheFirstAnswerAndChangesNothingAgain`, `RecordStockMovementServiceTest#INV07_theSameKeyWithAnyOtherFieldIsAnotherRequest`, `StockAdminControllerTest#INV07_withoutAKeyIs400IdempotencyKeyRequired`, `StockApiIT#INV07_theSameKeyTwiceAddsOnceAndAnswersTheSame`, `StockApiIT#INV07_theSameKeyWithAnotherChangeIs422`, `StockApiIT#INV07_theSameKeyFromAnotherUserIsAnotherRequest`, `StockApiIT#INV07_aRefusedChangeDoesNotUseUpItsKey`, `StockApiIT#INV07_tenRetriesAtOnceAddOnce` | ✅ |
 | INV-08 | **Nếu** mã SKU không tồn tại trong catalog, **thì** hệ thống phải từ chối nhập hoặc điều chỉnh với 404 `SKU_NOT_FOUND`. | US-23 | `RecordStockMovementServiceTest#INV08_anUnknownSizeIs404AndNothingIsWritten`, `StockApiIT#INV08_aSizeTheCatalogDoesNotKnowIs404` | ✅ |
 | INV-09 | STAFF/ADMIN phải xem được tồn thực, đang giữ, có thể bán của một SKU và nhật ký của nó (mới nhất trước, phân trang). | US-23 | — | ⬜ 3c |
 | INV-10 | STAFF/ADMIN phải xem được danh sách SKU có số có thể bán ≤ ⚙5 (ngưỡng cảnh báo), sắp tăng dần theo số có thể bán. | BR-25, US-25 | — | ⬜ 3c |
@@ -349,7 +349,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 | Story | Yêu cầu SRS | Đã có test |
 |---|---|---|
 | US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 38 / 38 |
-| US-23 | INV-01 → INV-10 | 7 / 10 |
+| US-23 | INV-01 → INV-10 | 8 / 10 |
 | US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 2 / 9 |
 | US-06 | PDP-01, PDP-02 | 0 / 2 |
 | US-01 | NAV-01 → NAV-04 | 0 / 4 |
@@ -360,6 +360,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.14 | Slice 3b: INV-07 ✅. Key được ghi nhận trong cùng transaction với việc đổi tồn (ADR-0014); key phải là UUID, sai định dạng trả 400 `VALIDATION_FAILED` | Nhập kho gửi lại không còn bị cộng hai lần |
 | 0.13 | Slice 3a: INV-01 → INV-06, INV-08 ✅. Chốt Q-S3 (gọi `catalog.CatalogApi`, ADR-0013) và Q-S4 (`Idempotency-Key` bắt buộc; INV-07 viết lại). Tách slice 3 thành 3a (nhập, điều chỉnh), 3b (INV-07), 3c (INV-09, INV-10) | Cả slice 3 trong một PR quá 400 dòng |
 | 0.12 | Slice 2b-4b: CAT-21, CAT-22 ✅; US-22 đủ 38/38. Event "đã ngừng bán" để sang slice 6, cùng read model sẽ nghe nó (G3.09 §9.4). `Clock` của ứng dụng đếm theo micro giây cho khớp `TIMESTAMPTZ`: trước đó response có thể trả thời điểm khác với thời điểm đã lưu | Chưa có bên nghe thì chưa phát event; test tích hợp bắt được lệch độ chính xác của thời gian |
 | 0.11 | Slice 2b-4a: CAT-19, CAT-20 ✅, CAT-22 🟡 (còn nửa ngừng bán). CAT-20 thêm điều kiện có mô tả (PDP-01 hiển thị mô tả; javadoc và migration đã ghi luật này nhưng SRS thiếu). CAT-19 ghi thời điểm đăng bán lần đầu cho BRW-07. GEN-01 thêm `arguments` | Client cần biết thiếu gì mà không phải đọc thông điệp |

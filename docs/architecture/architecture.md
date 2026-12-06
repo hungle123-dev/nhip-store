@@ -261,7 +261,7 @@ erDiagram
 
 Quy ước:
 - Quan hệ **giữa hai module** trong ERD (ví dụ `SKU`–`STOCK_ITEM`, `ORDERS`–`PAYMENT`) chỉ là quan hệ logic: lưu ID hoặc mã, **không có foreign key** (ADR-0001).
-- Idempotency key không nằm trong bảng `orders` mà ở bảng hạ tầng `platform.idempotency_keys` (`scope`, `key`, `request_hash`, `response`, `created_at`, xóa sau ⚙24 giờ), do `shared/web` quản lý và dùng chung cho mọi endpoint cần idempotent.
+- Idempotency key không nằm trong bảng `orders` mà ở bảng hạ tầng `platform.idempotency_keys` (`scope`, `key`, `request_hash`, `response`, `created_at`, xóa sau ⚙24 giờ), dùng chung cho mọi endpoint cần idempotent. Use case ghi nhận key qua port `shared.application.IdempotencyStore`, trong cùng transaction với việc nghiệp vụ (ADR-0014).
 - ERD dùng tên **khái niệm** (số ít). Tên bảng thật là **số nhiều, nằm trong schema của module** (`ordering.orders`, `inventory.stock_items`), theo [coding-conventions mục 4](../engineering/coding-conventions.md#4-database-postgresql).
 - Tiền lưu `bigint` theo đồng (VND không có số lẻ), trong code bọc bằng value object `Money`. **Không dùng `double`**.
 - `ORDER_LINE` và địa chỉ giao hàng là **snapshot**: giá hay tên sản phẩm đổi sau này thì đơn cũ không bị đổi theo.
@@ -404,7 +404,7 @@ sequenceDiagram
 - REST, JSON, prefix `/api/v1`. Hợp đồng **sinh từ code** (springdoc) vào `contracts/openapi.json`; CI kiểm tra file khớp với code và chặn breaking change; FE sinh client TypeScript từ đó (ADR-0006). Quy ước chi tiết: [coding-conventions mục 3](../engineering/coding-conventions.md#3-api-rest).
 - Lỗi theo **RFC 9457 Problem Details**, có `type` riêng cho từng lỗi nghiệp vụ (`/problems/out-of-stock`, `/problems/voucher-expired`).
 - Phân trang trang danh sách bằng `page/size` (cần nhảy tới trang N); lịch sử đơn và admin dùng cursor.
-- `Idempotency-Key` bắt buộc cho `POST /orders` và `POST /orders/{code}/payments`. Key được lưu kèm **hash nội dung request** và phạm vi (user hoặc phiên khách): cùng key + cùng nội dung → trả lại đúng response cũ; cùng key + nội dung khác → `422 IDEMPOTENCY_KEY_REUSED` (cách Stripe làm).
+- `Idempotency-Key` bắt buộc cho `POST /orders`, `POST /orders/{code}/payments` và nhập, điều chỉnh tồn (`POST /admin/stock/{skuCode}/movements`, INV-07). Key được lưu kèm **hash nội dung request** và phạm vi (user hoặc phiên khách): cùng key + cùng nội dung → trả lại đúng response cũ; cùng key + nội dung khác → `422 IDEMPOTENCY_KEY_REUSED` (cách Stripe làm).
 - Optimistic locking (`version` trong ETag / `If-Match`) cho thao tác sửa ở admin.
 
 | Nhóm | Endpoint chính |

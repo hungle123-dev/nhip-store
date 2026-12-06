@@ -1,5 +1,6 @@
 package com.fashionshop.inventory.application.dto;
 
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -7,6 +8,7 @@ import org.jspecify.annotations.Nullable;
  * values: the web layer knows nothing of domain types.
  *
  * @param actor the signed-in user, written to the ledger (INV-05)
+ * @param idempotencyKey the same for every retry of one change, so a retry does not add twice (INV-07)
  */
 public record RecordStockMovementCommand(
-        String skuCode, int change, String reason, @Nullable String note, String actor) {}
+        String skuCode, int change, String reason, @Nullable String note, String actor, UUID idempotencyKey) {}

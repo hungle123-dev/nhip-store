@@ -160,7 +160,7 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
 | Sắp xếp | `sort=<field>,<asc|desc>` | `sort=price,asc` |
 | Phân trang | Trang danh sách: `page`, `size` (tối đa 48). Danh sách dài: `cursor`, `limit` | — |
 | Response danh sách | `{ "items": [...], "page": {...} }` hoặc `{ "items": [...], "nextCursor": "..." }` | — |
-| Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /orders`, `POST /orders/{code}/payments`; dùng lại key với nội dung khác → 422 | — |
+| Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /orders`, `POST /orders/{code}/payments`, `POST /admin/stock/{skuCode}/movements`; thiếu → 400 `IDEMPOTENCY_KEY_REQUIRED`; dùng lại key với nội dung khác → 422 `IDEMPOTENCY_KEY_REUSED` (ADR-0014) | — |
 | Concurrency | Admin sửa thì gửi `If-Match: "<version>"`, sai version trả 412 | — |
 | Mã trạng thái | 200/201/204; 400 (validation); 401; 403; 404; 409 (xung đột nghiệp vụ: hết hàng); 412; 422 (vi phạm luật nghiệp vụ); 429; 500 | — |
 
