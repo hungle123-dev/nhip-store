@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fashionshop.IntegrationTest;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -23,7 +24,7 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** INV-01 → INV-06, INV-08 over real HTTP and PostgreSQL: the row lock is the database's behaviour, not ours. */
+/** INV-01 → INV-08 over real HTTP and PostgreSQL: the row lock is the database's behaviour, not ours. */
 @IntegrationTest
 class StockApiIT {
 
@@ -194,7 +195,113 @@ class StockApiIT {
         assertThat(ledgerLines(sku)).isEqualTo(51);
     }
 
+    @Test
+    void INV07_withoutAKeyIs400AndChangesNothing() {
+        var sku = newSku();
+
+        var response = move(staff, sku, 5, "RECEIPT", null, null);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(json(response).at("/code").asString()).isEqualTo("IDEMPOTENCY_KEY_REQUIRED");
+        assertThat(ledgerLines(sku)).isZero();
+    }
+
+    /** The lost-answer case of lesson G4.01 4.2: the retry gets the first answer, the stock moves once. */
+    @Test
+    void INV07_theSameKeyTwiceAddsOnceAndAnswersTheSame() {
+        var sku = newSku();
+        var key = UUID.randomUUID().toString();
+
+        var first = move(staff, sku, 10, "RECEIPT", null, key);
+        var retry = move(staff, sku, 10, "RECEIPT", null, key);
+
+        assertThat(retry.getStatusCode().value()).isEqualTo(201);
+        assertThat(json(retry)).isEqualTo(json(first));
+        assertThat(onHand(sku)).isEqualTo(10);
+        assertThat(ledgerLines(sku)).isEqualTo(1);
+    }
+
+    @Test
+    void INV07_theSameKeyWithAnotherChangeIs422() {
+        var sku = newSku();
+        var key = UUID.randomUUID().toString();
+        move(staff, sku, 10, "RECEIPT", null, key);
+
+        var reused = move(staff, sku, 50, "RECEIPT", null, key);
+
+        assertThat(reused.getStatusCode().value()).isEqualTo(422);
+        assertThat(json(reused).at("/code").asString()).isEqualTo("IDEMPOTENCY_KEY_REUSED");
+        assertThat(onHand(sku)).isEqualTo(10);
+    }
+
+    /** Keys belong to a user: another one who happens to send the same key must not get this answer. */
+    @Test
+    void INV07_theSameKeyFromAnotherUserIsAnotherRequest() {
+        var sku = newSku();
+        var key = UUID.randomUUID().toString();
+
+        var byStaff = move(staff, sku, 10, "RECEIPT", null, key);
+        var byAdmin = move(admin, sku, 10, "RECEIPT", null, key);
+
+        assertThat(byAdmin.getStatusCode().value()).isEqualTo(201);
+        assertThat(json(byAdmin).at("/actor").asString()).isEqualTo(IntegrationTest.ADMIN_USER);
+        assertThat(json(byAdmin).at("/id")).isNotEqualTo(json(byStaff).at("/id"));
+        assertThat(onHand(sku)).isEqualTo(20);
+    }
+
+    /** The key is kept only with the change it guards (ADR-0014): a refused change can be tried again. */
+    @Test
+    void INV07_aRefusedChangeDoesNotUseUpItsKey() {
+        var sku = newSku();
+        var key = UUID.randomUUID().toString();
+
+        var refused = move(staff, sku, -3, "STOCKTAKE", null, key);
+        move(staff, sku, 5, "RECEIPT", null);
+        var retried = move(staff, sku, -3, "STOCKTAKE", null, key);
+
+        assertThat(refused.getStatusCode().value()).isEqualTo(422);
+        assertThat(retried.getStatusCode().value()).isEqualTo(201);
+        assertThat(onHand(sku)).isEqualTo(2);
+    }
+
+    /**
+     * Ten retries of one change at once (lesson G4.12 6.3): the first claims the key, the others wait on it
+     * and then answer with its result. Without the claim this would receive the goods ten times.
+     */
+    @Test
+    void INV07_tenRetriesAtOnceAddOnce() throws Exception {
+        var sku = newSku();
+        var key = UUID.randomUUID().toString();
+        var start = new CountDownLatch(1);
+        var results = new ArrayList<Future<ResponseEntity<String>>>();
+        try (var pool = Executors.newFixedThreadPool(10)) {
+            for (int i = 0; i < 10; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return move(staff, sku, 7, "RECEIPT", null, key);
+                }));
+            }
+            start.countDown();
+            var ids = new HashSet<String>();
+            for (var result : results) {
+                var response = result.get();
+                assertThat(response.getStatusCode().value()).isEqualTo(201);
+                ids.add(json(response).at("/id").asString());
+            }
+            assertThat(ids).hasSize(1);
+        }
+
+        assertThat(onHand(sku)).isEqualTo(7);
+        assertThat(ledgerLines(sku)).isEqualTo(1);
+    }
+
     private static ResponseEntity<String> move(RestClient client, String sku, int change, String reason, String note) {
+        return move(client, sku, change, reason, note, UUID.randomUUID().toString());
+    }
+
+    /** {@code key} null sends no {@code Idempotency-Key} at all. */
+    private static ResponseEntity<String> move(
+            RestClient client, String sku, int change, String reason, String note, String key) {
         var body = note == null ? """
                   {"change": %d, "reason": "%s"}
                   """.formatted(change, reason) : """
@@ -202,6 +309,11 @@ class StockApiIT {
                   """.formatted(change, reason, note);
         return client.post()
                 .uri("/stock/" + sku + "/movements")
+                .headers(h -> {
+                    if (key != null) {
+                        h.set("Idempotency-Key", key);
+                    }
+                })
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()

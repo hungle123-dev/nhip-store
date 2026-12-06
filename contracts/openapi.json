@@ -606,6 +606,14 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "description" : "A UUID made once per change and sent again on every retry",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
         } ],
         "requestBody" : {
           "content" : {
