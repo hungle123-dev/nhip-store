@@ -4,6 +4,7 @@ import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.catalog.domain.valueobject.Slug;
 import com.fashionshop.catalog.domain.valueobject.VariantCode;
+import com.fashionshop.shared.domain.SkuId;
 import java.util.Optional;
 
 /**
@@ -26,4 +27,7 @@ public interface ProductRepositoryPort {
     boolean existsByVariantCode(VariantCode code);
 
     boolean existsByGtin(String gtin);
+
+    /** The size with this code, in any product status; codes are unique across the catalog. */
+    Optional<SkuId> findSkuIdByCode(String code);
 }

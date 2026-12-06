@@ -596,6 +596,42 @@
         "tags" : [ "Admin products" ]
       }
     },
+    "/api/v1/admin/stock/{skuCode}/movements" : {
+      "post" : {
+        "operationId" : "record",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "skuCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StockMovementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockMovementResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Admin stock" ]
+      }
+    },
     "/api/v1/meta" : {
       "get" : {
         "operationId" : "meta",
@@ -1025,6 +1061,69 @@
           }
         },
         "required" : [ "code", "size", "sizeOrder" ]
+      },
+      "StockMovementRequest" : {
+        "type" : "object",
+        "properties" : {
+          "change" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100000,
+            "minimum" : -100000
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "RECEIPT", "STOCKTAKE", "DAMAGED", "RETURNED", "OTHER" ]
+          }
+        },
+        "required" : [ "change", "reason" ]
+      },
+      "StockMovementResponse" : {
+        "type" : "object",
+        "properties" : {
+          "actor" : {
+            "type" : "string"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "available" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "change" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "onHand" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "RECEIPT", "STOCKTAKE", "DAMAGED", "RETURNED", "OTHER" ]
+          },
+          "reserved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skuCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "actor", "at", "available", "change", "id", "onHand", "reason", "reserved", "skuCode" ]
       },
       "UpdateVariantRequest" : {
         "type" : "object",

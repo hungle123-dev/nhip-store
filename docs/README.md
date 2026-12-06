@@ -27,6 +27,7 @@
 | [0010](adr/0010-pure-domain-separate-persistence-model.md) | Domain thuần Java, class JPA và mapper ở persistence, web chỉ thấy application | Chấp nhận |
 | [0011](adr/0011-three-ring-module-layout.md) | Module ba vòng domain / application / infrastructure, port vào là interface use case | Chấp nhận |
 | [0012](adr/0012-product-images-through-backend-to-object-storage.md) | Ảnh sản phẩm đi qua backend, lưu ở object storage theo API S3 (R2; S3Mock ở máy local) | Chấp nhận |
+| [0013](adr/0013-inventory-asks-catalog-and-updates-stock-atomically.md) | Tồn kho hỏi catalog qua API công khai; đổi tồn bằng một câu UPDATE có điều kiện | Chấp nhận |
 
 Mẫu ADR mới: [adr/0000-template.md](adr/0000-template.md).
 

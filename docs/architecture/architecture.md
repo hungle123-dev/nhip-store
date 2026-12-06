@@ -136,6 +136,7 @@ flowchart TB
     ordering --> inventory & pricing & loyalty & payment & cart & drop & geo
     ordering -.->|PaymentSucceeded/Failed| payment
     cart --> catalog & inventory
+    inventory -->|CatalogApi, ADR-0013| catalog
     pricing --> catalog
     drop --> inventory
     identity --> geo

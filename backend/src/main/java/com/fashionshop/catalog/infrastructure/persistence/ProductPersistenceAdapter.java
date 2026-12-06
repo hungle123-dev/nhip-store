@@ -7,6 +7,7 @@ import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.catalog.domain.valueobject.Slug;
 import com.fashionshop.catalog.domain.valueobject.VariantCode;
+import com.fashionshop.shared.domain.SkuId;
 import java.util.Map;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
@@ -73,6 +74,11 @@ class ProductPersistenceAdapter implements ProductRepositoryPort {
     @Override
     public boolean existsByGtin(String gtin) {
         return jpa.existsGtin(gtin);
+    }
+
+    @Override
+    public Optional<SkuId> findSkuIdByCode(String code) {
+        return jpa.findSkuIdByCode(code).map(SkuId::new);
     }
 
     /**
