@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 class StockAdminControllerTest {
 
     private static final String MOVEMENTS = "/api/v1/admin/stock/RN1024-WHT-42/movements";
-    private static final String KEY = "0190a3c4-7b2e-7c1d-9e8f-123456789abc";
+    private static final UUID INTENT = UUID.fromString("0190a3c4-7b2e-7c1d-9e8f-123456789abc");
 
     @Autowired
     MockMvcTester mvc;
@@ -46,7 +46,7 @@ class StockAdminControllerTest {
 
         var result = mvc.post()
                 .uri(MOVEMENTS)
-                .header("Idempotency-Key", KEY)
+                .header("Idempotency-Key", INTENT.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"change": 5, "reason": "RECEIPT"}
@@ -57,14 +57,14 @@ class StockAdminControllerTest {
         assertThat(result).bodyJson().extractingPath("$.available").isEqualTo(13);
         verify(recordMovement)
                 .execute(new RecordStockMovementCommand(
-                        "RN1024-WHT-42", 5, "RECEIPT", null, "kho1", UUID.fromString(KEY)));
+                        "RN1024-WHT-42", 5, "RECEIPT", null, "kho1", INTENT));
     }
 
     @Test
     void INV03_anUnknownReasonOrALongNoteIs400() {
         var badReason = mvc.post()
                 .uri(MOVEMENTS)
-                .header("Idempotency-Key", KEY)
+                .header("Idempotency-Key", INTENT.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"change": 5, "reason": "LOST"}
@@ -72,7 +72,7 @@ class StockAdminControllerTest {
                 .exchange();
         var longNote = mvc.post()
                 .uri(MOVEMENTS)
-                .header("Idempotency-Key", KEY)
+                .header("Idempotency-Key", INTENT.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"change": 5, "reason": "OTHER", "note": "%s"}
@@ -89,7 +89,7 @@ class StockAdminControllerTest {
     void INV02_aChangeOutsideTheFormatLimitIs400() {
         var result = mvc.post()
                 .uri(MOVEMENTS)
-                .header("Idempotency-Key", KEY)
+                .header("Idempotency-Key", INTENT.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"change": 100001, "reason": "STOCKTAKE"}

@@ -1,0 +1,3 @@
+# False positives, one fingerprint each (commit:file:rule:line). Never ignore a whole rule or file here.
+# A test constant named KEY holding a made-up UUID for the Idempotency-Key header (PR #21); fixed in the next commit.
+a27d0a4f39387f21438182bca3d84b219e01ef0e:backend/src/test/java/com/fashionshop/inventory/infrastructure/web/StockAdminControllerTest.java:generic-api-key:33
