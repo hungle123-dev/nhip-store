@@ -75,6 +75,24 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /**
+     * INV-07. A missing key has its own code, so the client knows to add the header rather than fix a field; a
+     * key that is not a UUID is an ordinary malformed input.
+     */
+    @ExceptionHandler(BadIdempotencyKeyException.class)
+    ProblemDetail handleBadIdempotencyKey(BadIdempotencyKeyException ex) {
+        if (ex.isMissing()) {
+            var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+            decorate(problem, "IDEMPOTENCY_KEY_REQUIRED");
+            return problem;
+        }
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ.");
+        decorate(problem, "VALIDATION_FAILED");
+        problem.setProperty(
+                "errors", List.of(new FieldViolation(IdempotencyKeys.HEADER, String.valueOf(ex.getMessage()))));
+        return problem;
+    }
+
     /** Two edits committed at the same moment: the database version check caught the loser. */
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ProblemDetail handleConcurrentEdit(OptimisticLockingFailureException ex) {

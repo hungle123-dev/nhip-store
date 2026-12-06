@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.10 | [SRS](srs.md) v0.13 |
+| Đang review | 0.11 | [SRS](srs.md) v0.14 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -847,11 +847,14 @@ Chưa phải chứng minh (G5.03 §7.3). Nhưng nếu bỏ điều kiện nguyê
 Trước câu `UPDATE`, chạy `INSERT ... VALUES (sku, 0, 0) ON CONFLICT DO NOTHING`. Hai lần nhập đầu tiên cùng lúc: một bên insert, bên kia không làm gì, rồi cả hai cùng `UPDATE` trên một dòng có khóa. Nếu thay đổi bị từ chối, transaction rollback luôn dòng 0 vừa tạo (`StockApiIT#INV04_aFirstChangeThatGoesNegativeLeavesNoRow`).
 </details>
 
-### INV-07 · Idempotency key ⬜ 3
+### INV-07 · Idempotency key ✅
 - **Bài:** G4.12 §1–3, §6; G4.01 §4.2–4.3
-- **Học được:** cài bảng `idempotency_keys`: lưu key, hash nội dung, kết quả; gửi lại thì trả kết quả cũ.
-- **Bẫy:** chỉ lưu key mà không lưu hash nội dung, nên client dùng lại key cho request khác vẫn được "trả lại kết quả cũ" sai.
-- **Kiểm chứng:** viết ở slice 3.
+- **Học được:** bảng `platform.idempotency_keys` lưu key, phạm vi (người gọi), hash nội dung và kết quả. Chiếm key bằng `INSERT … ON CONFLICT DO NOTHING` **trong cùng transaction** với việc đổi tồn (ADR-0014); gửi lại thì trả kết quả cũ.
+- **Bẫy:**
+  - Chỉ lưu key mà không lưu hash nội dung, nên client dùng lại key cho request khác vẫn được "trả lại kết quả cũ" sai.
+  - Hash thiếu một trường (ví dụ ghi chú) thì hai request khác nhau bị coi là một. Ghép các trường bằng một ký tự phân cách không xuất hiện trong dữ liệu, và phân biệt "không có" với chữ `"null"`.
+  - Ghi nhận key ngoài transaction (filter) thì phải thêm trạng thái `IN_PROGRESS`, trả 409 và gỡ key kẹt khi server sập.
+- **Kiểm chứng:** `StockApiIT#INV07_tenRetriesAtOnceAddOnce` (10 luồng cùng key: tồn tăng một lần, nhật ký một dòng), `StockApiIT#INV07_theSameKeyTwiceAddsOnceAndAnswersTheSame`, `StockApiIT#INV07_theSameKeyWithAnotherChangeIs422`, `StockApiIT#INV07_aRefusedChangeDoesNotUseUpItsKey`, `RecordStockMovementServiceTest#INV07_theSameKeyWithAnyOtherFieldIsAnotherRequest`. Thử phá: bỏ so hash thì test 422 đỏ; bỏ bước `claim` thì ba test INV-07 đỏ, kể cả test 10 luồng.
 
 <details><summary>Vì sao nhập kho cần idempotency key mà sửa sản phẩm thì không?</summary>
 
@@ -859,7 +862,11 @@ Sửa sản phẩm đã có `If-Match`: gửi lại lần hai bị 412 vì phiê
 </details>
 <details><summary>Hai request cùng key tới cùng lúc thì sao?</summary>
 
-Cả hai chưa thấy key. Unique constraint trên key chặn request thứ hai; request đó chờ hoặc nhận 409 (G4.12 §6.4).
+Cả hai chưa thấy key. Request đầu chèn được dòng key; request sau chèn cùng khóa chính nên **chờ** request đầu commit, rồi `ON CONFLICT DO NOTHING` không chèn gì và đọc ra kết quả đã lưu. Vì key nằm trong cùng transaction, không cần trạng thái `IN_PROGRESS` hay trả 409 như bài G4.12 §6.4.
+</details>
+<details><summary>Lần đầu bị 422 thì gửi lại cùng key có bị trả lại 422 mãi không?</summary>
+
+Không. Lần bị từ chối rollback cả dòng key, nên lần gửi lại chạy lại từ đầu. An toàn vì lần bị từ chối chưa đổi gì (G4.12 §6.4, cách thứ hai).
 </details>
 
 ### INV-08 · SKU phải có trong catalog ✅
@@ -1235,6 +1242,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.11 | Slice 3b: hoàn tất thẻ INV-07 (ghi nhận key trong transaction, bẫy hash thiếu trường, thử phá hai chỗ) | Thẻ phải khớp với code đã viết |
 | 0.10 | Slice 3a: hoàn tất thẻ INV-01 → INV-06, INV-08 (thử phá INV-06, dòng tồn đầu tiên, thứ tự 404 trước 422) | Thẻ phải khớp với code đã viết |
 | 0.9 | Slice 2b-4b: hoàn tất thẻ CAT-21 (event để sang slice 6, lý do theo G3.09 §9.4), CAT-22 đủ 6 ô | Thẻ phải khớp với code đã viết |
 | 0.8 | Slice 2b-4a: hoàn tất thẻ CAT-19 (bảng chuyển trạng thái, giữ thời điểm đăng bán lần đầu, ràng buộc DB), CAT-20 (gửi `arguments` ra client, luật mô tả bị thiếu trong SRS); CAT-22 xong nửa đăng bán | Thẻ phải khớp với code đã viết |
