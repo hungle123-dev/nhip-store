@@ -10,8 +10,10 @@ import com.fashionshop.inventory.application.dto.LowStockQuery;
 import com.fashionshop.inventory.application.dto.RecordStockMovementCommand;
 import com.fashionshop.inventory.application.port.driven.StockReadPort;
 import com.fashionshop.inventory.application.port.driven.StockRepositoryPort;
+import com.fashionshop.inventory.application.port.driving.AvailabilityQueryUseCase;
 import com.fashionshop.inventory.application.port.driving.RecordStockMovementUseCase;
 import com.fashionshop.inventory.application.port.driving.StockQueryUseCase;
+import com.fashionshop.inventory.domain.valueobject.CustomerLowStockThreshold;
 import com.fashionshop.inventory.domain.valueobject.LowStockThreshold;
 import com.fashionshop.shared.application.IdempotencyStore;
 import com.fashionshop.shared.security.Roles;
@@ -48,7 +50,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 /**
  * BR-54 for inventory as a table, on the real services behind method security (see CatalogAccessMatrixTest
  * for why a web slice test cannot check this). US-23: STAFF works the stock as much as ADMIN, and reads it
- * (INV-09, INV-10).
+ * (INV-09, INV-10). Size availability is for everyone, guests included (INV-11).
  */
 @SpringJUnitConfig(InventoryAccessMatrixTest.Services.class)
 class InventoryAccessMatrixTest {
@@ -68,6 +70,9 @@ class InventoryAccessMatrixTest {
     /** Columns in {@link Caller} order. */
     private static final List<Outcome> STAFF_WORK =
             List.of(Outcome.ALLOWED, Outcome.ALLOWED, Outcome.DENIED, Outcome.DENIED);
+
+    private static final List<Outcome> EVERYONE =
+            List.of(Outcome.ALLOWED, Outcome.ALLOWED, Outcome.ALLOWED, Outcome.ALLOWED);
 
     private static final List<Row> MATRIX = List.of(
             new Row(
@@ -92,7 +97,12 @@ class InventoryAccessMatrixTest {
                     StockQueryUseCase.class,
                     "listLowStock",
                     STAFF_WORK,
-                    ctx -> ctx.getBean(StockQueryUseCase.class).listLowStock(new LowStockQuery(1, 24))));
+                    ctx -> ctx.getBean(StockQueryUseCase.class).listLowStock(new LowStockQuery(1, 24))),
+            new Row(
+                    AvailabilityQueryUseCase.class,
+                    "getAvailability",
+                    EVERYONE,
+                    ctx -> ctx.getBean(AvailabilityQueryUseCase.class).getAvailability("RN1024-WHT")));
 
     @Autowired
     ApplicationContext context;
@@ -173,7 +183,7 @@ class InventoryAccessMatrixTest {
     /** The real service with mocked ports: no web, no database. */
     @Configuration(proxyBeanMethods = false)
     @EnableMethodSecurity
-    @Import({RecordStockMovementService.class, StockQueryService.class})
+    @Import({RecordStockMovementService.class, StockQueryService.class, AvailabilityQueryService.class})
     static class Services {
 
         @Bean
@@ -189,6 +199,11 @@ class InventoryAccessMatrixTest {
         @Bean
         LowStockThreshold lowStockThreshold() {
             return new LowStockThreshold(5);
+        }
+
+        @Bean
+        CustomerLowStockThreshold customerLowStockThreshold() {
+            return new CustomerLowStockThreshold(3);
         }
 
         @Bean

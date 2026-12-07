@@ -6,6 +6,7 @@ import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.application.port.driven.SkuLabelPort;
 import com.fashionshop.shared.domain.SkuId;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -35,5 +36,10 @@ class CatalogFacade implements CatalogApi {
     @Override
     public Map<SkuId, SkuLabel> describe(Collection<SkuId> skus) {
         return skus.isEmpty() ? Map.of() : labels.describe(skus);
+    }
+
+    @Override
+    public List<SkuLabel> sizesOnSale(String variantCode) {
+        return labels.sizesOnSale(variantCode);
     }
 }

@@ -2,6 +2,7 @@ package com.fashionshop.catalog;
 
 import com.fashionshop.shared.domain.SkuId;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -20,4 +21,11 @@ public interface CatalogApi {
      * not one per row. A size the catalog no longer has is missing from the map.
      */
     Map<SkuId, SkuLabel> describe(Collection<SkuId> skus);
+
+    /**
+     * The sizes of a colourway customers may see, in display order ({@code sizeOrder}). Empty when no such
+     * colourway is on sale: unknown, draft and archived are not told apart. A colourway on sale always has a
+     * size (CAT-20), so empty never means "on sale without sizes".
+     */
+    List<SkuLabel> sizesOnSale(String variantCode);
 }

@@ -10,9 +10,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -46,6 +49,20 @@ class StockReadQueries implements StockReadPort {
                 .param(sku.value())
                 .query((rs, row) -> new StockLevel(rs.getInt("on_hand"), rs.getInt("reserved")))
                 .optional();
+    }
+
+    @Override
+    public Map<SkuId, StockLevel> levels(Collection<SkuId> skus) {
+        var ids = skus.stream().map(SkuId::value).toArray(UUID[]::new);
+        return jdbc
+                .sql("SELECT sku_id, on_hand, reserved FROM inventory.stock_items WHERE sku_id = ANY(?)")
+                .param(ids)
+                .query((rs, row) -> Map.entry(
+                        new SkuId(rs.getObject("sku_id", UUID.class)),
+                        new StockLevel(rs.getInt("on_hand"), rs.getInt("reserved"))))
+                .list()
+                .stream()
+                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     @Override

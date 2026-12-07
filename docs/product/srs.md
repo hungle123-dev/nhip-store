@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.16 | Slice 3c-2: danh sách sắp hết hàng (INV-10 ✅); US-23 xong | Tiếp theo: slice 4 (tình trạng size cho khách) |
+| Đang review | 0.17 | Slice 4: tình trạng size cho khách (INV-11, INV-12 ✅) | Tiếp theo: slice 5 |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -220,8 +220,8 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | INV-08 | **Nếu** mã SKU không tồn tại trong catalog, **thì** hệ thống phải từ chối nhập hoặc điều chỉnh với 404 `SKU_NOT_FOUND`. | US-23 | `RecordStockMovementServiceTest#INV08_anUnknownSizeIs404AndNothingIsWritten`, `StockApiIT#INV08_aSizeTheCatalogDoesNotKnowIs404` | ✅ |
 | INV-09 | STAFF/ADMIN phải xem được tồn thực, đang giữ, có thể bán của một SKU và nhật ký của nó (mới nhất trước, phân trang). | US-23 | `StockQueryServiceTest#INV09_aSizeNeverReceivedHasNothing`, `StockQueryServiceTest#INV09_aFullPagePointsAfterItsLastLine`, `StockQueryServiceTest#INV09_aLimitOutOfRangeIsClamped`, `StockQueryControllerTest#INV09_theNextCursorLeadsToThePageAfterIt`, `StockQueryControllerTest#INV09_aCursorWeDidNotHandOutIs400`, `StockApiIT#INV09_aSizeNeverReceivedShowsZeroAndAnUnknownCodeIs404`, `StockApiIT#INV09_theLevelReadsWhatTheChangesLeft`, `StockApiIT#INV09_pagesGoNewestFirstAndNeverRepeatALineWhileNewOnesArrive`, `StockQueryPlansIT#INV09_aLedgerPageIsReadThroughItsIndex` | ✅ |
 | INV-10 | STAFF/ADMIN phải xem được danh sách SKU có số có thể bán ≤ ⚙5 (ngưỡng cảnh báo), sắp tăng dần theo số có thể bán. | BR-25, US-25 | `StockQueryServiceTest#INV10_asksForSizesAtOrBelowTheConfiguredThreshold`, `StockQueryServiceTest#INV10_theCatalogNamesAWholePageInOneCall`, `StockQueryServiceTest#INV10_aSizeTheCatalogNoLongerHasIsListedWithoutALabel`, `LowStockControllerTest#INV10_answersAPageWithLabelsAndTheThreeNumbers`, `StockApiIT#INV10_listsSizesAtOrBelowTheThresholdFewestFirst`, `StockQueryPlansIT#INV10_theLowStockListIsReadThroughItsExpressionIndex` | ✅ |
-| INV-11 | Hệ thống phải cho khách biết tình trạng từng size của một phối màu theo ba mức, **không bao giờ** trả số lượng thật: `IN_STOCK` (có thể bán > ⚙3), `LOW_STOCK` (1 → ⚙3), `OUT_OF_STOCK` (0). | BR-25, US-07 | — | ⬜ 4 |
-| INV-12 | Tình trạng size cho khách phải phản ánh tồn hiện tại ngay khi đọc, không lấy từ bản sao có độ trễ. | Kiến trúc §9 | — | ⬜ 4 |
+| INV-11 | Hệ thống phải cho khách biết tình trạng từng size của một phối màu theo ba mức, **không bao giờ** trả số lượng thật: `IN_STOCK` (có thể bán > ⚙3), `LOW_STOCK` (1 → ⚙3), `OUT_OF_STOCK` (0). | BR-25, US-07 | `StockStatusTest#INV11_theStatusFollowsTheAvailableCount`, `StockStatusTest#INV11_theCustomerThresholdIsAtLeastOne`, `AvailabilityQueryServiceTest#INV11_eachSizeGetsAStatusInTheCatalogsOrder`, `AvailabilityQueryServiceTest#INV11_theThresholdIsTheConfiguredOne`, `AvailabilityQueryServiceTest#INV11_aColourwayWithNoSizeOnSaleIs404`, `AvailabilityControllerTest#INV11_answersAStatusPerSizeToAGuest`, `AvailabilityApiIT#INV11_aGuestSeesAStatusPerSizeInSizeOrder`, `AvailabilityApiIT#INV11_unknownDraftAndArchivedColourwaysAre404`, `InventoryAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases` | ✅ |
+| INV-12 | Tình trạng size cho khách phải phản ánh tồn hiện tại ngay khi đọc, không lấy từ bản sao có độ trễ. | Kiến trúc §9 | `AvailabilityApiIT#INV12_aReceiptShowsOnTheNextReadAndTheAnswerIsNotStored`, `AvailabilityApiIT#INV12_theAnswerCarriesNoCount`, `AvailabilityControllerTest#INV11_answersAStatusPerSizeToAGuest` | ✅ |
 | ~~INV-13~~ | ~~Báo cho các phần đọc dữ liệu khi một SKU đổi mức tồn.~~ **Bỏ ở v0.2:** cùng lý do với CAT-23; kết quả nằm ở BRW-04 và BRW-11. | — | — | — |
 
 **Ví dụ (INV-04):**
@@ -351,7 +351,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 |---|---|---|
 | US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 38 / 38 |
 | US-23 | INV-01 → INV-10 | 10 / 10 |
-| US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 2 / 9 |
+| US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 4 / 9 |
 | US-06 | PDP-01, PDP-02 | 0 / 2 |
 | US-01 | NAV-01 → NAV-04 | 0 / 4 |
 | US-02, US-04 | BRW-01 → BRW-12 | 0 / 12 |
@@ -361,6 +361,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.17 | Slice 4: INV-11, INV-12 ✅. `GET /api/v1/variants/{code}/availability` mở cho khách, trả mức chứ không trả số; ngưỡng ⚙3 đọc từ `shop.inventory.customer-low-stock-threshold`; phối màu của sản phẩm DRAFT hoặc ARCHIVED trả 404 như mã không tồn tại; size chưa nhập kho là `OUT_OF_STOCK`; không cache, trả `Cache-Control: no-store` | Trang chi tiết cần tình trạng size luôn mới (US-07) |
 | 0.16 | Slice 3c-2: INV-10 ✅. Ngưỡng ⚙5 đọc từ `shop.inventory.low-stock-threshold`; danh sách phân trang theo số trang; size không còn trong catalog vẫn hiện, không có nhãn | US-23 hoàn tất |
 | 0.15 | Slice 3c-1: INV-09 ✅ (nhật ký phân trang bằng con trỏ, `limit` mặc định 20, tối đa 100). Chốt Q-S7: danh sách sắp hết chỉ gồm size đã từng nhập kho. Tách slice 3c thành 3c-1 (INV-09) và 3c-2 (INV-10) | Cả 3c trong một PR quá 400 dòng |
 | 0.14 | Slice 3b: INV-07 ✅. Key được ghi nhận trong cùng transaction với việc đổi tồn (ADR-0014); key phải là UUID, sai định dạng trả 400 `VALIDATION_FAILED` | Nhập kho gửi lại không còn bị cộng hai lần |

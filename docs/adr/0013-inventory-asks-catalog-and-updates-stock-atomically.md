@@ -35,6 +35,7 @@
 ## Quyết định
 - **Q-S3 chọn (1).** `catalog` công bố interface `com.fashionshop.catalog.CatalogApi` ở package gốc (API công khai theo Spring Modulith). `inventory` chỉ biết `SkuId`. Kiến trúc §5 thêm cạnh `inventory → catalog`.
   - *Bổ sung ở slice 3c-2 (INV-10):* `CatalogApi.describe(Collection<SkuId>)` trả mã SKU, tên sản phẩm, màu, size cho cả một trang danh sách trong **một** câu truy vấn, tránh N+1. Size không còn trong catalog (dòng tồn mồ côi) vẫn hiện trong danh sách, không có nhãn.
+  - *Bổ sung ở slice 4 (INV-11):* `CatalogApi.sizesOnSale(String variantCode)` trả các size của một phối màu, theo thứ tự size, chỉ khi sản phẩm đang bán (`ACTIVE`). Danh sách rỗng nghĩa là shop không hiện phối màu đó; inventory trả 404 mà không cần biết vì sao. Catalog vẫn không phụ thuộc inventory: frontend gọi tình trạng size riêng, không qua chi tiết sản phẩm.
 - **Đổi tồn chọn (2).** Adapter `StockJdbcAdapter` dùng `JdbcClient`:
   1. `INSERT ... ON CONFLICT DO NOTHING` tạo dòng 0 cho SKU chưa từng nhập kho;
   2. `UPDATE` có điều kiện, `RETURNING` mức tồn mới; không có dòng trả về nghĩa là INV-04 từ chối;

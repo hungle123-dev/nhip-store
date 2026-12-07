@@ -76,6 +76,7 @@ shop:
     max-images-per-variant: 8 # BR-63 ⚙8
   inventory:
     low-stock-threshold: 5 # BR-25 ⚙5: available at or below this is low (INV-10)
+    customer-low-stock-threshold: 3 # BR-25 ⚙3: shown to customers as "Sắp hết" (INV-11)
   storage: # product images, ADR-0012 (R2 in production)
     endpoint: ${STORAGE_ENDPOINT}
     region: ${STORAGE_REGION}
