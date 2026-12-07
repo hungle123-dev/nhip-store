@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/stock/low": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["lowStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/stock/{skuCode}": {
         parameters: {
             query?: never;
@@ -292,6 +308,18 @@ export interface components {
             /** @enum {string} */
             reason: "RECEIPT" | "STOCKTAKE" | "DAMAGED" | "RETURNED" | "OTHER";
         };
+        LowStockResponse: {
+            /** Format: int32 */
+            available: number;
+            colorName?: string;
+            /** Format: int32 */
+            onHand: number;
+            productName?: string;
+            /** Format: int32 */
+            reserved: number;
+            size?: string;
+            skuCode?: string;
+        };
         MetaResponse: {
             apiVersion: string;
             name: string;
@@ -312,6 +340,10 @@ export interface components {
             totalItems: number;
             /** Format: int64 */
             totalPages: number;
+        };
+        PageResponseLowStockResponse: {
+            items: components["schemas"]["LowStockResponse"][];
+            page: components["schemas"]["PageMetadata"];
         };
         PageResponseProductSummaryResponse: {
             items: components["schemas"]["ProductSummaryResponse"][];
@@ -834,6 +866,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    lowStock: {
+        parameters: {
+            query?: {
+                page?: number | null;
+                size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseLowStockResponse"];
+                };
             };
         };
     };

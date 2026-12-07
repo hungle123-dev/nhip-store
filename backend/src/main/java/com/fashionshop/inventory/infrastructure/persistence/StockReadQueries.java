@@ -4,6 +4,7 @@ import com.fashionshop.inventory.application.dto.LedgerLineView;
 import com.fashionshop.inventory.application.dto.LedgerPosition;
 import com.fashionshop.inventory.application.port.driven.StockReadPort;
 import com.fashionshop.inventory.domain.valueobject.StockLevel;
+import com.fashionshop.shared.application.Page;
 import com.fashionshop.shared.domain.SkuId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -27,6 +28,11 @@ class StockReadQueries implements StockReadPort {
     private static final String LINE = "SELECT id, change, on_hand_after, reason, note, actor, occurred_at"
             + " FROM inventory.stock_movements WHERE sku_id = :sku";
     private static final String NEWEST_FIRST = " ORDER BY occurred_at DESC, id DESC LIMIT :limit";
+    // A row comparison, so the index can start right after the cursor instead of filtering every line.
+    static final String LEDGER_AFTER = LINE + " AND (occurred_at, id) < (:at, :id)" + NEWEST_FIRST;
+    static final String LOW_STOCK = "SELECT sku_id, on_hand, reserved FROM inventory.stock_items"
+            + " WHERE on_hand - reserved <= :threshold"
+            + " ORDER BY on_hand - reserved, sku_id LIMIT :size OFFSET :offset";
 
     private final JdbcClient jdbc;
 
@@ -51,14 +57,34 @@ class StockReadQueries implements StockReadPort {
                     .query(StockReadQueries::line)
                     .list();
         }
-        // A row comparison, so the index can start right after the cursor instead of filtering every line.
-        return jdbc.sql(LINE + " AND (occurred_at, id) < (:at, :id)" + NEWEST_FIRST)
+        return jdbc.sql(LEDGER_AFTER)
                 .param("sku", sku.value())
                 .param("at", OffsetDateTime.ofInstant(after.at(), ZoneOffset.UTC))
                 .param("id", after.id())
                 .param("limit", limit)
                 .query(StockReadQueries::line)
                 .list();
+    }
+
+    /**
+     * {@code on_hand - reserved} is written exactly as in {@code ix_stock_items_available}: the planner matches
+     * an expression index only on the same expression, so {@code reserved - on_hand >= -5} would scan the table.
+     */
+    @Override
+    public Page<LowStockRow> lowStock(int threshold, int page, int size) {
+        var rows = jdbc.sql(LOW_STOCK)
+                .param("threshold", threshold)
+                .param("size", size)
+                .param("offset", (long) (page - 1) * size)
+                .query((rs, row) -> new LowStockRow(
+                        new SkuId(rs.getObject("sku_id", UUID.class)),
+                        new StockLevel(rs.getInt("on_hand"), rs.getInt("reserved"))))
+                .list();
+        var total = jdbc.sql("SELECT COUNT(*) FROM inventory.stock_items WHERE on_hand - reserved <= ?")
+                .param(threshold)
+                .query(Long.class)
+                .single();
+        return new Page<>(rows, page, size, total);
     }
 
     private static LedgerLineView line(ResultSet rs, int row) throws SQLException {

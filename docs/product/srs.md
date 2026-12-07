@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.15 | Slice 3c-1: xem tồn và nhật ký (INV-09 ✅); chốt Q-S7 | Tiếp theo: danh sách sắp hết hàng (3c-2) |
+| Đang review | 0.16 | Slice 3c-2: danh sách sắp hết hàng (INV-10 ✅); US-23 xong | Tiếp theo: slice 4 (tình trạng size cho khách) |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -218,8 +218,8 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | INV-06 | **Khi** hai lần điều chỉnh cùng một SKU xảy ra cùng lúc, hệ thống phải áp dụng cả hai, không mất lần nào, và tồn thực cuối cùng bằng tổng các thay đổi. | NFR-01 | `StockApiIT#INV06_fiftyChangesAtOnceAreAllKept` | ✅ |
 | INV-07 | Request nhập hoặc điều chỉnh phải mang `Idempotency-Key`; thiếu thì hệ thống trả 400 `IDEMPOTENCY_KEY_REQUIRED`. **Nếu** key đã được dùng với cùng nội dung, **thì** hệ thống phải trả lại kết quả cũ mà không áp dụng lần nữa. Cùng key mà nội dung khác thì trả 422 `IDEMPOTENCY_KEY_REUSED`. | Kiến trúc §8 | `IdempotentRequestTest#INV07_fieldsCannotRunIntoEachOther`, `RecordStockMovementServiceTest#INV07_aRetryGetsTheFirstAnswerAndChangesNothingAgain`, `RecordStockMovementServiceTest#INV07_theSameKeyWithAnyOtherFieldIsAnotherRequest`, `StockAdminControllerTest#INV07_withoutAKeyIs400IdempotencyKeyRequired`, `StockApiIT#INV07_theSameKeyTwiceAddsOnceAndAnswersTheSame`, `StockApiIT#INV07_theSameKeyWithAnotherChangeIs422`, `StockApiIT#INV07_theSameKeyFromAnotherUserIsAnotherRequest`, `StockApiIT#INV07_aRefusedChangeDoesNotUseUpItsKey`, `StockApiIT#INV07_tenRetriesAtOnceAddOnce` | ✅ |
 | INV-08 | **Nếu** mã SKU không tồn tại trong catalog, **thì** hệ thống phải từ chối nhập hoặc điều chỉnh với 404 `SKU_NOT_FOUND`. | US-23 | `RecordStockMovementServiceTest#INV08_anUnknownSizeIs404AndNothingIsWritten`, `StockApiIT#INV08_aSizeTheCatalogDoesNotKnowIs404` | ✅ |
-| INV-09 | STAFF/ADMIN phải xem được tồn thực, đang giữ, có thể bán của một SKU và nhật ký của nó (mới nhất trước, phân trang). | US-23 | `StockQueryServiceTest#INV09_aSizeNeverReceivedHasNothing`, `StockQueryServiceTest#INV09_aFullPagePointsAfterItsLastLine`, `StockQueryServiceTest#INV09_aLimitOutOfRangeIsClamped`, `StockQueryControllerTest#INV09_theNextCursorLeadsToThePageAfterIt`, `StockQueryControllerTest#INV09_aCursorWeDidNotHandOutIs400`, `StockApiIT#INV09_aSizeNeverReceivedShowsZeroAndAnUnknownCodeIs404`, `StockApiIT#INV09_theLevelReadsWhatTheChangesLeft`, `StockApiIT#INV09_pagesGoNewestFirstAndNeverRepeatALineWhileNewOnesArrive`, `StockApiIT#INV09_aLedgerPageIsReadThroughItsIndex` | ✅ |
-| INV-10 | STAFF/ADMIN phải xem được danh sách SKU có số có thể bán ≤ ⚙5 (ngưỡng cảnh báo), sắp tăng dần theo số có thể bán. | BR-25, US-25 | — | ⬜ 3c |
+| INV-09 | STAFF/ADMIN phải xem được tồn thực, đang giữ, có thể bán của một SKU và nhật ký của nó (mới nhất trước, phân trang). | US-23 | `StockQueryServiceTest#INV09_aSizeNeverReceivedHasNothing`, `StockQueryServiceTest#INV09_aFullPagePointsAfterItsLastLine`, `StockQueryServiceTest#INV09_aLimitOutOfRangeIsClamped`, `StockQueryControllerTest#INV09_theNextCursorLeadsToThePageAfterIt`, `StockQueryControllerTest#INV09_aCursorWeDidNotHandOutIs400`, `StockApiIT#INV09_aSizeNeverReceivedShowsZeroAndAnUnknownCodeIs404`, `StockApiIT#INV09_theLevelReadsWhatTheChangesLeft`, `StockApiIT#INV09_pagesGoNewestFirstAndNeverRepeatALineWhileNewOnesArrive`, `StockQueryPlansIT#INV09_aLedgerPageIsReadThroughItsIndex` | ✅ |
+| INV-10 | STAFF/ADMIN phải xem được danh sách SKU có số có thể bán ≤ ⚙5 (ngưỡng cảnh báo), sắp tăng dần theo số có thể bán. | BR-25, US-25 | `StockQueryServiceTest#INV10_asksForSizesAtOrBelowTheConfiguredThreshold`, `StockQueryServiceTest#INV10_theCatalogNamesAWholePageInOneCall`, `StockQueryServiceTest#INV10_aSizeTheCatalogNoLongerHasIsListedWithoutALabel`, `LowStockControllerTest#INV10_answersAPageWithLabelsAndTheThreeNumbers`, `StockApiIT#INV10_listsSizesAtOrBelowTheThresholdFewestFirst`, `StockQueryPlansIT#INV10_theLowStockListIsReadThroughItsExpressionIndex` | ✅ |
 | INV-11 | Hệ thống phải cho khách biết tình trạng từng size của một phối màu theo ba mức, **không bao giờ** trả số lượng thật: `IN_STOCK` (có thể bán > ⚙3), `LOW_STOCK` (1 → ⚙3), `OUT_OF_STOCK` (0). | BR-25, US-07 | — | ⬜ 4 |
 | INV-12 | Tình trạng size cho khách phải phản ánh tồn hiện tại ngay khi đọc, không lấy từ bản sao có độ trễ. | Kiến trúc §9 | — | ⬜ 4 |
 | ~~INV-13~~ | ~~Báo cho các phần đọc dữ liệu khi một SKU đổi mức tồn.~~ **Bỏ ở v0.2:** cùng lý do với CAT-23; kết quả nằm ở BRW-04 và BRW-11. | — | — | — |
@@ -350,7 +350,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 | Story | Yêu cầu SRS | Đã có test |
 |---|---|---|
 | US-22 | CAT-01 → CAT-29 (trừ CAT-23 đã bỏ), IMG-01 → IMG-10 | 38 / 38 |
-| US-23 | INV-01 → INV-10 | 9 / 10 |
+| US-23 | INV-01 → INV-10 | 10 / 10 |
 | US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 2 / 9 |
 | US-06 | PDP-01, PDP-02 | 0 / 2 |
 | US-01 | NAV-01 → NAV-04 | 0 / 4 |
@@ -361,6 +361,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.16 | Slice 3c-2: INV-10 ✅. Ngưỡng ⚙5 đọc từ `shop.inventory.low-stock-threshold`; danh sách phân trang theo số trang; size không còn trong catalog vẫn hiện, không có nhãn | US-23 hoàn tất |
 | 0.15 | Slice 3c-1: INV-09 ✅ (nhật ký phân trang bằng con trỏ, `limit` mặc định 20, tối đa 100). Chốt Q-S7: danh sách sắp hết chỉ gồm size đã từng nhập kho. Tách slice 3c thành 3c-1 (INV-09) và 3c-2 (INV-10) | Cả 3c trong một PR quá 400 dòng |
 | 0.14 | Slice 3b: INV-07 ✅. Key được ghi nhận trong cùng transaction với việc đổi tồn (ADR-0014); key phải là UUID, sai định dạng trả 400 `VALIDATION_FAILED` | Nhập kho gửi lại không còn bị cộng hai lần |
 | 0.13 | Slice 3a: INV-01 → INV-06, INV-08 ✅. Chốt Q-S3 (gọi `catalog.CatalogApi`, ADR-0013) và Q-S4 (`Idempotency-Key` bắt buộc; INV-07 viết lại). Tách slice 3 thành 3a (nhập, điều chỉnh), 3b (INV-07), 3c (INV-09, INV-10) | Cả slice 3 trong một PR quá 400 dòng |

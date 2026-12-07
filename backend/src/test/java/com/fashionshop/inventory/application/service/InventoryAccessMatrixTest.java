@@ -6,11 +6,13 @@ import static org.mockito.Mockito.mock;
 
 import com.fashionshop.catalog.CatalogApi;
 import com.fashionshop.inventory.application.dto.LedgerQuery;
+import com.fashionshop.inventory.application.dto.LowStockQuery;
 import com.fashionshop.inventory.application.dto.RecordStockMovementCommand;
 import com.fashionshop.inventory.application.port.driven.StockReadPort;
 import com.fashionshop.inventory.application.port.driven.StockRepositoryPort;
 import com.fashionshop.inventory.application.port.driving.RecordStockMovementUseCase;
 import com.fashionshop.inventory.application.port.driving.StockQueryUseCase;
+import com.fashionshop.inventory.domain.valueobject.LowStockThreshold;
 import com.fashionshop.shared.application.IdempotencyStore;
 import com.fashionshop.shared.security.Roles;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -46,7 +48,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 /**
  * BR-54 for inventory as a table, on the real services behind method security (see CatalogAccessMatrixTest
  * for why a web slice test cannot check this). US-23: STAFF works the stock as much as ADMIN, and reads it
- * (INV-09).
+ * (INV-09, INV-10).
  */
 @SpringJUnitConfig(InventoryAccessMatrixTest.Services.class)
 class InventoryAccessMatrixTest {
@@ -85,7 +87,12 @@ class InventoryAccessMatrixTest {
                     "listMovements",
                     STAFF_WORK,
                     ctx -> ctx.getBean(StockQueryUseCase.class)
-                            .listMovements(new LedgerQuery("RN1024-WHT-42", null, 20))));
+                            .listMovements(new LedgerQuery("RN1024-WHT-42", null, 20))),
+            new Row(
+                    StockQueryUseCase.class,
+                    "listLowStock",
+                    STAFF_WORK,
+                    ctx -> ctx.getBean(StockQueryUseCase.class).listLowStock(new LowStockQuery(1, 24))));
 
     @Autowired
     ApplicationContext context;
@@ -177,6 +184,11 @@ class InventoryAccessMatrixTest {
         @Bean
         StockRepositoryPort stock() {
             return mock(StockRepositoryPort.class);
+        }
+
+        @Bean
+        LowStockThreshold lowStockThreshold() {
+            return new LowStockThreshold(5);
         }
 
         @Bean

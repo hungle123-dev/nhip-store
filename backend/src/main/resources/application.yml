@@ -74,6 +74,8 @@ shop:
     max-quantity-per-order: 5 # BR-10 ⚙5
     min-images-per-variant: 3 # BR-63 ⚙3, to publish (CAT-20) and to keep while on sale (IMG-08)
     max-images-per-variant: 8 # BR-63 ⚙8
+  inventory:
+    low-stock-threshold: 5 # BR-25 ⚙5: available at or below this is low (INV-10)
   storage: # product images, ADR-0012 (R2 in production)
     endpoint: ${STORAGE_ENDPOINT}
     region: ${STORAGE_REGION}
