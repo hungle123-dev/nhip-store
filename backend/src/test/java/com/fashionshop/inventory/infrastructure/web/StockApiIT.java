@@ -12,7 +12,6 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,7 +25,7 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** INV-01 → INV-09 over real HTTP and PostgreSQL: the row lock is the database's behaviour, not ours. */
+/** INV-01 → INV-10 over real HTTP and PostgreSQL: the row lock is the database's behaviour, not ours. */
 @IntegrationTest
 class StockApiIT {
 
@@ -37,9 +36,6 @@ class StockApiIT {
 
     @Autowired
     JdbcClient jdbc;
-
-    @Autowired
-    DataSource dataSource;
 
     StockApiIT(@Value("${local.server.port}") int port) {
         var base = RestClient.builder()
@@ -347,28 +343,55 @@ class StockApiIT {
         assertThat(third.has("nextCursor")).isFalse();
     }
 
-    /** The cursor query is written so the index can serve it; a seq scan here would grow with the ledger. */
+    /**
+     * BR-25 ⚙5 at both sides of the line, with reserved stock counted, and Q-S7: a size never received is not
+     * listed. The list is shared with every other test, so only this test's sizes are looked at.
+     */
     @Test
-    void INV09_aLedgerPageIsReadThroughItsIndex() throws Exception {
-        try (var connection = dataSource.getConnection();
-                var statement = connection.createStatement()) {
-            statement.execute("SET enable_seqscan = off");
-            var plan = new StringBuilder();
-            try (var rows = statement.executeQuery("EXPLAIN SELECT id FROM inventory.stock_movements"
-                    // Constants, as the bound parameters of the real query: a volatile function such as
-                    // gen_random_uuid() could not be used to search the index at all.
-                    + " WHERE sku_id = '0190a3c4-7b2e-7c1d-9e8f-000000000001'"
-                    + " AND (occurred_at, id) < ('2026-12-07T03:00:00Z', '0190a3c4-7b2e-7c1d-9e8f-000000000002')"
-                    + " ORDER BY occurred_at DESC, id DESC LIMIT 21")) {
-                while (rows.next()) {
-                    plan.append(rows.getString(1)).append(System.lineSeparator());
-                }
-            } finally {
-                statement.execute("RESET enable_seqscan");
-            }
+    void INV10_listsSizesAtOrBelowTheThresholdFewestFirst() {
+        var five = newSku();
+        var six = newSku();
+        var reservedDown = newSku();
+        var one = newSku();
+        var neverReceived = newSku();
+        move(staff, five, 5, "RECEIPT", null);
+        move(staff, six, 6, "RECEIPT", null);
+        move(staff, reservedDown, 8, "RECEIPT", null);
+        reserve(reservedDown, 4);
+        move(staff, one, 1, "RECEIPT", null);
 
-            assertThat(plan).contains("ix_stock_movements_sku_occurred").doesNotContain("Sort");
+        var listed = lowStock().stream()
+                .filter(row -> List.of(five, six, reservedDown, one, neverReceived)
+                        .contains(row.at("/skuCode").asString()))
+                .toList();
+
+        assertThat(listed).extracting(row -> row.at("/skuCode").asString()).containsExactly(one, reservedDown, five);
+        assertThat(listed.get(1).at("/available").asInt()).isEqualTo(4);
+        assertThat(listed.get(1).at("/productName").asString()).isEqualTo("Giày chạy bộ Nhịp Run");
+        assertThat(listed.get(1).at("/size").asString()).isEqualTo("42");
+    }
+
+    /** Every page of the low-stock list. */
+    private List<JsonNode> lowStock() {
+        var rows = new ArrayList<JsonNode>();
+        for (int page = 1; ; page++) {
+            var body = json(staff.get()
+                    .uri("/stock/low?size=48&page=" + page)
+                    .retrieve()
+                    .toEntity(String.class));
+            body.at("/items").forEach(rows::add);
+            if (page >= body.at("/page/totalPages").asInt()) {
+                return rows;
+            }
         }
+    }
+
+    /** Reservations start in M3 (US-16); until then a test sets them by hand. */
+    private void reserve(String sku, int reserved) {
+        jdbc.sql("UPDATE inventory.stock_items SET reserved = ? WHERE sku_id = (SELECT id FROM catalog.skus"
+                        + " WHERE code = ?)")
+                .params(reserved, sku)
+                .update();
     }
 
     private static ResponseEntity<String> move(RestClient client, String sku, int change, String reason, String note) {

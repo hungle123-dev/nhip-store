@@ -596,6 +596,41 @@
         "tags" : [ "Admin products" ]
       }
     },
+    "/api/v1/admin/stock/low" : {
+      "get" : {
+        "operationId" : "lowStock",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseLowStockResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Admin stock" ]
+      }
+    },
     "/api/v1/admin/stock/{skuCode}" : {
       "get" : {
         "operationId" : "level",
@@ -851,6 +886,36 @@
         },
         "required" : [ "actor", "at", "change", "id", "onHandAfter", "reason" ]
       },
+      "LowStockResponse" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "colorName" : {
+            "type" : "string"
+          },
+          "onHand" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "reserved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "skuCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "available", "onHand", "reserved" ]
+      },
       "MetaResponse" : {
         "type" : "object",
         "properties" : {
@@ -901,6 +966,21 @@
           }
         },
         "required" : [ "number", "size", "totalItems", "totalPages" ]
+      },
+      "PageResponseLowStockResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LowStockResponse"
+            }
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "required" : [ "items", "page" ]
       },
       "PageResponseProductSummaryResponse" : {
         "type" : "object",

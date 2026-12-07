@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.12 | [SRS](srs.md) v0.15 |
+| Đang review | 0.13 | [SRS](srs.md) v0.16 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -891,17 +891,21 @@ SKU trước. SKU nằm trên URL: tài nguyên không có thì trả 404, dù b
   - Dùng `page`/`size`: có người nhập kho trong lúc đang xem trang 1 thì trang 2 lặp lại một dòng đã thấy.
   - Viết con trỏ bằng `<=` thay vì `<`: dòng cuối trang trước bị lặp ở đầu trang sau.
   - Thử `EXPLAIN` bằng `gen_random_uuid()` hay `now()`: hàm volatile không dùng làm điều kiện tìm trong index được, nên kế hoạch có thêm bước `Sort` và trông như index vô dụng. Câu thật dùng tham số, phải thử bằng hằng số.
-- **Kiểm chứng:** `StockApiIT#INV09_pagesGoNewestFirstAndNeverRepeatALineWhileNewOnesArrive` (chèn dòng mới giữa hai trang, không lặp), `StockApiIT#INV09_aLedgerPageIsReadThroughItsIndex` (kế hoạch dùng index, không có `Sort`), `StockApiIT#INV09_aSizeNeverReceivedShowsZeroAndAnUnknownCodeIs404`, `StockQueryControllerTest#INV09_aCursorWeDidNotHandOutIs400`. Thử phá: đổi `<` thành `<=` thì test lật trang đỏ.
+- **Kiểm chứng:** `StockApiIT#INV09_pagesGoNewestFirstAndNeverRepeatALineWhileNewOnesArrive` (chèn dòng mới giữa hai trang, không lặp), `StockQueryPlansIT#INV09_aLedgerPageIsReadThroughItsIndex` (kế hoạch dùng index, không có `Sort`), `StockApiIT#INV09_aSizeNeverReceivedShowsZeroAndAnUnknownCodeIs404`, `StockQueryControllerTest#INV09_aCursorWeDidNotHandOutIs400`. Thử phá: đổi `<` thành `<=` thì test lật trang đỏ.
 
 <details><summary>Vì sao "có thể bán" là số tính ra mà không phải cột riêng?</summary>
 
 `available = on_hand − reserved`. Lưu riêng thì có ba con số phải luôn khớp nhau, và sớm muộn sẽ lệch.
 </details>
 
-### INV-10 · Danh sách sắp hết hàng ⬜ 3
+### INV-10 · Danh sách sắp hết hàng ✅
 - **Bài:** G4.05 §7.3; G4.04 §6
-- **Học được:** lọc và sắp theo một giá trị tính ra; biết khi nào cần index biểu thức.
-- **Kiểm chứng:** viết ở slice 3.
+- **Học được:** lọc và sắp theo `on_hand - reserved` bằng index biểu thức `ix_stock_items_available ((on_hand - reserved), sku_id)`; nhãn sản phẩm lấy từ catalog **một lần cho cả trang** (`CatalogApi.describe`), không một lần mỗi dòng.
+- **Bẫy:**
+  - Viết lệch biểu thức (`reserved - on_hand >= -5`): kết quả vẫn đúng, nên test chức năng không bắt được. Kế hoạch vẫn ghi `Index Scan using ix_stock_items_available` vì `ORDER BY` khớp index, nhưng điều kiện thành `Filter` và đọc hết index. Phải kiểm `Index Cond`, không chỉ tên index.
+  - Test `EXPLAIN` trên một câu SQL chép tay: adapter đổi mà test không đổi theo. Test phải `EXPLAIN` đúng chuỗi SQL của adapter.
+  - Gọi catalog trong vòng lặp từng dòng: 24 dòng thành 24 lời gọi (N+1).
+- **Kiểm chứng:** `StockApiIT#INV10_listsSizesAtOrBelowTheThresholdFewestFirst` (biên 5 và 6, có `reserved`, size chưa nhập không hiện), `StockQueryPlansIT#INV10_theLowStockListIsReadThroughItsExpressionIndex`, `StockQueryServiceTest#INV10_theCatalogNamesAWholePageInOneCall`, `StockQueryServiceTest#INV10_asksForSizesAtOrBelowTheConfiguredThreshold`. Thử phá: viết lệch biểu thức thì test kế hoạch đỏ (kế hoạch ra `Filter` thay vì `Index Cond`).
 
 <details><summary><code>WHERE on_hand - reserved <= 5</code> có dùng được index trên <code>on_hand</code> không?</summary>
 
@@ -1246,6 +1250,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.13 | Slice 3c-2: hoàn tất thẻ INV-10 (index biểu thức, kiểm `Index Cond` chứ không chỉ tên index, N+1) | Thẻ phải khớp với code đã viết |
 | 0.12 | Slice 3c-1: hoàn tất thẻ INV-09 (con trỏ, index cùng thứ tự, bẫy `EXPLAIN` với hàm volatile) | Thẻ phải khớp với code đã viết |
 | 0.11 | Slice 3b: hoàn tất thẻ INV-07 (ghi nhận key trong transaction, bẫy hash thiếu trường, thử phá hai chỗ) | Thẻ phải khớp với code đã viết |
 | 0.10 | Slice 3a: hoàn tất thẻ INV-01 → INV-06, INV-08 (thử phá INV-06, dòng tồn đầu tiên, thứ tự 404 trước 422) | Thẻ phải khớp với code đã viết |
