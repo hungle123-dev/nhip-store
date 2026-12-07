@@ -261,6 +261,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/variants/{code}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -277,6 +293,10 @@ export interface components {
             colorFamily: "BLACK" | "WHITE" | "GREY" | "RED" | "BLUE" | "GREEN" | "YELLOW" | "ORANGE" | "PINK" | "PURPLE" | "BROWN" | "BEIGE" | "MULTI";
             colorName: string;
             price: components["schemas"]["PriceRequest"];
+        };
+        AvailabilityResponse: {
+            sizes: components["schemas"]["Size"][];
+            variantCode: string;
         };
         CategoryResponse: {
             name: string;
@@ -434,6 +454,12 @@ export interface components {
         };
         ReorderImagesRequest: {
             imageIds: string[];
+        };
+        Size: {
+            size: string;
+            skuCode: string;
+            /** @enum {string} */
+            status: "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
         };
         SkuResponse: {
             code: string;
@@ -985,6 +1011,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetaResponse"];
+                };
+            };
+        };
+    };
+    availability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResponse"];
                 };
             };
         };

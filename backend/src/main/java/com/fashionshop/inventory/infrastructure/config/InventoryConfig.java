@@ -1,5 +1,6 @@
 package com.fashionshop.inventory.infrastructure.config;
 
+import com.fashionshop.inventory.domain.valueobject.CustomerLowStockThreshold;
 import com.fashionshop.inventory.domain.valueobject.LowStockThreshold;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -13,5 +14,10 @@ class InventoryConfig {
     @Bean
     LowStockThreshold lowStockThreshold(InventoryProperties properties) {
         return new LowStockThreshold(properties.lowStockThreshold());
+    }
+
+    @Bean
+    CustomerLowStockThreshold customerLowStockThreshold(InventoryProperties properties) {
+        return new CustomerLowStockThreshold(properties.customerLowStockThreshold());
     }
 }

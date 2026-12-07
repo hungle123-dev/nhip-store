@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.13 | [SRS](srs.md) v0.16 |
+| Đang review | 0.14 | [SRS](srs.md) v0.17 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -912,11 +912,16 @@ SKU trước. SKU nằm trên URL: tài nguyên không có thì trả 404, dù b
 Không, vì điều kiện nằm trên biểu thức chứ không trên cột. Cần index biểu thức trên `(on_hand - reserved)` (G4.05 §7.3), hoặc chấp nhận quét nếu bảng nhỏ.
 </details>
 
-### INV-11 · Ba mức tình trạng cho khách ⬜ 4
+### INV-11 · Ba mức tình trạng cho khách ✅
 - **Bài:** G8.05 §7; G5.01 §5.4, §7
-- **Học được:** trả mức (`IN_STOCK`, `LOW_STOCK`, `OUT_OF_STOCK`) thay cho số thật, và test các giá trị biên bằng `@CsvSource`.
-- **Bẫy:** test 0 và 100 mà bỏ 3 và 4, đúng chỗ ranh giới hay sai lệch một đơn vị.
-- **Kiểm chứng:** viết ở slice 4.
+- **Học được:** trả mức (`IN_STOCK`, `LOW_STOCK`, `OUT_OF_STOCK`) thay cho số thật, và test các giá trị biên bằng `@CsvSource`. Endpoint công khai vẫn khai báo `@PreAuthorize(Permissions.PUBLIC)`: mọi use case nói rõ ai được gọi, nên quên khai báo là build đỏ chứ không phải cửa mở.
+- **Bẫy:**
+  - Test 0 và 100 mà bỏ 3 và 4, đúng chỗ ranh giới hay sai lệch một đơn vị.
+  - Tính mức theo `on_hand` thay vì `available`: size có 5 cái nhưng 2 cái đã giữ cho đơn thì khách chỉ mua được 3.
+  - Trả 403 hoặc mã lỗi riêng cho phối màu nháp: kẻ dò mã biết được sản phẩm sắp ra. Nháp, đã lưu trữ và không tồn tại đều trả 404 `VARIANT_NOT_FOUND`.
+  - Bỏ sót size chưa từng nhập kho: không có dòng tồn, nhưng vẫn phải hiện là `OUT_OF_STOCK`.
+  - DTO dùng enum của domain thì tầng web phải import domain. DTO mang tên mức (chuỗi), web đổi sang `ApiStockStatus`.
+- **Kiểm chứng:** `StockStatusTest#INV11_theStatusFollowsTheAvailableCount` (biên -2, 0, 1, 3, 4, 50), `AvailabilityQueryServiceTest` (thứ tự size, ngưỡng đọc từ cấu hình, 404 không đọc tồn), `AvailabilityApiIT#INV11_aGuestSeesAStatusPerSizeInSizeOrder`, `AvailabilityApiIT#INV11_unknownDraftAndArchivedColourwaysAre404`, dòng `AvailabilityQueryUseCase#getAvailability` trong `InventoryAccessMatrixTest` (cả bốn vai, kể cả khách chưa đăng nhập, đều được). Thử phá: đổi `<=` thành `<` thì 3 test đỏ; bỏ điều kiện `p.status = 'ACTIVE'` thì test 404 đỏ.
 
 <details><summary>Số tồn thật không phải dữ liệu cá nhân, sao phải giấu?</summary>
 
@@ -927,11 +932,13 @@ Không, vì điều kiện nằm trên biểu thức chứ không trên cột. C
 0, 1, 3, 4: hai phía của mỗi ranh giới. Đổi ngưỡng từ 3 sang 5 thì chỉ các test biên đổi.
 </details>
 
-### INV-12 · Tình trạng size luôn mới ⬜ 4
+### INV-12 · Tình trạng size luôn mới ✅
 - **Bài:** G9.03 §5, §7.6; G4.10 §5
-- **Học được:** quyết định chỗ nào phải đọc dữ liệu tức thời (khách sắp bấm mua), chỗ nào chấp nhận trễ (danh sách).
-- **Bẫy:** cache tình trạng size cùng với chi tiết sản phẩm. Khách thấy "còn hàng", bấm mua thì báo hết.
-- **Kiểm chứng:** viết ở slice 4.
+- **Học được:** quyết định chỗ nào phải đọc dữ liệu tức thời (khách sắp bấm mua), chỗ nào chấp nhận trễ (danh sách). Tình trạng size là endpoint riêng, không nằm trong chi tiết sản phẩm, nên chi tiết sản phẩm sau này cache được mà tình trạng size vẫn mới. Đọc hai câu SQL cho cả phối màu (danh sách size, rồi tồn của mọi size một lượt), không phải một câu cho mỗi size.
+- **Bẫy:**
+  - Cache tình trạng size cùng với chi tiết sản phẩm. Khách thấy "còn hàng", bấm mua thì báo hết.
+  - Không ghi `Cache-Control`: trình duyệt hoặc proxy có thể giữ câu trả lời cũ. Spring Security mặc định đã thêm `no-store`, nhưng controller vẫn ghi rõ `CacheControl.noStore()` để ý định không phụ thuộc cấu hình bảo mật; test controller kiểm đúng giá trị `no-store`.
+- **Kiểm chứng:** `AvailabilityApiIT#INV12_aReceiptShowsOnTheNextReadAndTheAnswerIsNotStored` (hết hàng → nhập 1 → đọc lại thấy `LOW_STOCK`, header có `no-store`), `AvailabilityApiIT#INV12_theAnswerCarriesNoCount` (mỗi size chỉ có `skuCode`, `size`, `status`), `AvailabilityControllerTest#INV11_answersAStatusPerSizeToAGuest`.
 
 <details><summary>Vì sao danh sách được trễ 10 giây (BRW-11) mà trang chi tiết thì không?</summary>
 
@@ -1250,6 +1257,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.14 | Slice 4: hoàn tất thẻ INV-11, INV-12 (mức thay cho số, biên 0/1/3/4, nháp trả 404, `no-store`, đọc tồn một lượt) | Thẻ phải khớp với code đã viết |
 | 0.13 | Slice 3c-2: hoàn tất thẻ INV-10 (index biểu thức, kiểm `Index Cond` chứ không chỉ tên index, N+1) | Thẻ phải khớp với code đã viết |
 | 0.12 | Slice 3c-1: hoàn tất thẻ INV-09 (con trỏ, index cùng thứ tự, bẫy `EXPLAIN` với hàm volatile) | Thẻ phải khớp với code đã viết |
 | 0.11 | Slice 3b: hoàn tất thẻ INV-07 (ghi nhận key trong transaction, bẫy hash thiếu trường, thử phá hai chỗ) | Thẻ phải khớp với code đã viết |

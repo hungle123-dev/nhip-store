@@ -759,6 +759,32 @@
         "summary" : "Thông tin cơ bản của API, dùng để kiểm tra kết nối",
         "tags" : [ "Meta" ]
       }
+    },
+    "/api/v1/variants/{code}/availability" : {
+      "get" : {
+        "operationId" : "availability",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AvailabilityResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Availability" ]
+      }
     }
   },
   "components" : {
@@ -806,6 +832,21 @@
           }
         },
         "required" : [ "code", "colorFamily", "colorName", "price" ]
+      },
+      "AvailabilityResponse" : {
+        "type" : "object",
+        "properties" : {
+          "sizes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Size"
+            }
+          },
+          "variantCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "sizes", "variantCode" ]
       },
       "CategoryResponse" : {
         "type" : "object",
@@ -1243,6 +1284,22 @@
           }
         },
         "required" : [ "imageIds" ]
+      },
+      "Size" : {
+        "type" : "object",
+        "properties" : {
+          "size" : {
+            "type" : "string"
+          },
+          "skuCode" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK" ]
+          }
+        },
+        "required" : [ "size", "skuCode", "status" ]
       },
       "SkuResponse" : {
         "type" : "object",
