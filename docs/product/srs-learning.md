@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.11 | [SRS](srs.md) v0.14 |
+| Đang review | 0.12 | [SRS](srs.md) v0.15 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -884,10 +884,14 @@ Khóa ngoại là cách đơn giản nhất, nhưng buộc hai module chung mộ
 SKU trước. SKU nằm trên URL: tài nguyên không có thì trả 404, dù body sai gì. Kiểm body trước thì một mã SKU gõ sai lại nhận về "số thay đổi phải khác 0", làm người dùng sửa nhầm chỗ.
 </details>
 
-### INV-09 · Xem tồn và nhật ký ⬜ 3
+### INV-09 · Xem tồn và nhật ký ✅
 - **Bài:** G4.01 §8; G4.05 §5.4
-- **Học được:** phân trang nhật ký "mới nhất trước" bằng index `(sku_id, created_at DESC)`.
-- **Kiểm chứng:** viết ở slice 3.
+- **Học được:** phân trang nhật ký "mới nhất trước" bằng con trỏ trên `(occurred_at, id)` và index `(sku_id, occurred_at DESC, id DESC)` cùng thứ tự với câu truy vấn. Lấy dư một dòng để biết còn trang sau, không cần đếm cả nhật ký.
+- **Bẫy:**
+  - Dùng `page`/`size`: có người nhập kho trong lúc đang xem trang 1 thì trang 2 lặp lại một dòng đã thấy.
+  - Viết con trỏ bằng `<=` thay vì `<`: dòng cuối trang trước bị lặp ở đầu trang sau.
+  - Thử `EXPLAIN` bằng `gen_random_uuid()` hay `now()`: hàm volatile không dùng làm điều kiện tìm trong index được, nên kế hoạch có thêm bước `Sort` và trông như index vô dụng. Câu thật dùng tham số, phải thử bằng hằng số.
+- **Kiểm chứng:** `StockApiIT#INV09_pagesGoNewestFirstAndNeverRepeatALineWhileNewOnesArrive` (chèn dòng mới giữa hai trang, không lặp), `StockApiIT#INV09_aLedgerPageIsReadThroughItsIndex` (kế hoạch dùng index, không có `Sort`), `StockApiIT#INV09_aSizeNeverReceivedShowsZeroAndAnUnknownCodeIs404`, `StockQueryControllerTest#INV09_aCursorWeDidNotHandOutIs400`. Thử phá: đổi `<` thành `<=` thì test lật trang đỏ.
 
 <details><summary>Vì sao "có thể bán" là số tính ra mà không phải cột riêng?</summary>
 
@@ -1242,6 +1246,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.12 | Slice 3c-1: hoàn tất thẻ INV-09 (con trỏ, index cùng thứ tự, bẫy `EXPLAIN` với hàm volatile) | Thẻ phải khớp với code đã viết |
 | 0.11 | Slice 3b: hoàn tất thẻ INV-07 (ghi nhận key trong transaction, bẫy hash thiếu trường, thử phá hai chỗ) | Thẻ phải khớp với code đã viết |
 | 0.10 | Slice 3a: hoàn tất thẻ INV-01 → INV-06, INV-08 (thử phá INV-06, dòng tồn đầu tiên, thứ tự 404 trước 422) | Thẻ phải khớp với code đã viết |
 | 0.9 | Slice 2b-4b: hoàn tất thẻ CAT-21 (event để sang slice 6, lý do theo G3.09 §9.4), CAT-22 đủ 6 ô | Thẻ phải khớp với code đã viết |

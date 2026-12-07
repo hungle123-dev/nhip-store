@@ -8,6 +8,7 @@ package com.fashionshop.shared.security;
  * permission       ADMIN  STAFF  CUSTOMER
  * CATALOG_READ       ✔      ✔       ✘      STAFF looks up SKU codes to receive stock (CAT-27)
  * CATALOG_WRITE      ✔      ✘       ✘      products, colourways, prices, sizes, images, status (CAT-26)
+ * INVENTORY_READ     ✔      ✔       ✘      stock levels and the ledger (INV-09)
  * INVENTORY_WRITE    ✔      ✔       ✘      receive and adjust stock (US-23)
  * </pre>
  */
@@ -15,6 +16,7 @@ public final class Permissions {
 
     public static final String CATALOG_READ = "hasAnyRole('" + Roles.ADMIN + "', '" + Roles.STAFF + "')";
     public static final String CATALOG_WRITE = "hasRole('" + Roles.ADMIN + "')";
+    public static final String INVENTORY_READ = "hasAnyRole('" + Roles.ADMIN + "', '" + Roles.STAFF + "')";
     public static final String INVENTORY_WRITE = "hasAnyRole('" + Roles.ADMIN + "', '" + Roles.STAFF + "')";
 
     private Permissions() {}

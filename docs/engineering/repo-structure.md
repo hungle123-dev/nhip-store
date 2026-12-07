@@ -100,7 +100,7 @@ backend/
 shared/
 ├── domain/        Money, Quantity, TypedId (UUIDv7), DomainException, ErrorCode, Clock helpers
 ├── application/   UseCase, Page, IdempotencyStore (port ghi nhận Idempotency-Key, ADR-0014)
-├── web/           GlobalExceptionHandler (Problem Details), Pagination, IdempotencyKeys (đọc header)
+├── web/           GlobalExceptionHandler (Problem Details), PageResponse, CursorResponse và Cursors (phân trang con trỏ), IdempotencyKeys
 ├── persistence/   BaseAuditedEntity, các converter JPA (Money, typed id), JdbcIdempotencyStore
 ├── security/      SecurityConfig, JWT, CurrentUser
 ├── observability/ Cấu hình log MDC, metrics chung
