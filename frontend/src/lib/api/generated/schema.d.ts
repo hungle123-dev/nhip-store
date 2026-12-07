@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/stock/{skuCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["level"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/stock/{skuCode}/movements": {
         parameters: {
             query?: never;
@@ -203,7 +219,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["movements"];
         put?: never;
         post: operations["record"];
         delete?: never;
@@ -250,6 +266,10 @@ export interface components {
             name: string;
             path: string;
         };
+        CursorResponseLedgerLineResponse: {
+            items: components["schemas"]["LedgerLineResponse"][];
+            nextCursor?: string;
+        };
         ImageResponse: {
             alt: string;
             /** Format: uuid */
@@ -257,6 +277,20 @@ export interface components {
             /** @enum {string} */
             role: "MAIN" | "HOVER" | "GALLERY";
             url: string;
+        };
+        LedgerLineResponse: {
+            actor: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: int32 */
+            change: number;
+            /** Format: uuid */
+            id: string;
+            note?: string;
+            /** Format: int32 */
+            onHandAfter: number;
+            /** @enum {string} */
+            reason: "RECEIPT" | "STOCKTAKE" | "DAMAGED" | "RETURNED" | "OTHER";
         };
         MetaResponse: {
             apiVersion: string;
@@ -375,6 +409,15 @@ export interface components {
             size: string;
             /** Format: int32 */
             sizeOrder: number;
+        };
+        StockLevelResponse: {
+            /** Format: int32 */
+            available: number;
+            /** Format: int32 */
+            onHand: number;
+            /** Format: int32 */
+            reserved: number;
+            skuCode: string;
         };
         StockMovementRequest: {
             /** Format: int32 */
@@ -791,6 +834,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    level: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                skuCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockLevelResponse"];
+                };
+            };
+        };
+    };
+    movements: {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page; leave out for the newest lines */
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                skuCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorResponseLedgerLineResponse"];
+                };
             };
         };
     };

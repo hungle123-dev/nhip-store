@@ -596,7 +596,73 @@
         "tags" : [ "Admin products" ]
       }
     },
+    "/api/v1/admin/stock/{skuCode}" : {
+      "get" : {
+        "operationId" : "level",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "skuCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockLevelResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Admin stock" ]
+      }
+    },
     "/api/v1/admin/stock/{skuCode}/movements" : {
+      "get" : {
+        "operationId" : "movements",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "skuCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "The nextCursor of the previous page; leave out for the newest lines",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorResponseLedgerLineResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Admin stock" ]
+      },
       "post" : {
         "operationId" : "record",
         "parameters" : [ {
@@ -718,6 +784,21 @@
         },
         "required" : [ "name", "path" ]
       },
+      "CursorResponseLedgerLineResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LedgerLineResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items" ]
+      },
       "ImageResponse" : {
         "type" : "object",
         "properties" : {
@@ -737,6 +818,38 @@
           }
         },
         "required" : [ "alt", "id", "role", "url" ]
+      },
+      "LedgerLineResponse" : {
+        "type" : "object",
+        "properties" : {
+          "actor" : {
+            "type" : "string"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "change" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "onHandAfter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "RECEIPT", "STOCKTAKE", "DAMAGED", "RETURNED", "OTHER" ]
+          }
+        },
+        "required" : [ "actor", "at", "change", "id", "onHandAfter", "reason" ]
       },
       "MetaResponse" : {
         "type" : "object",
@@ -1069,6 +1182,27 @@
           }
         },
         "required" : [ "code", "size", "sizeOrder" ]
+      },
+      "StockLevelResponse" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "onHand" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reserved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skuCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "available", "onHand", "reserved", "skuCode" ]
       },
       "StockMovementRequest" : {
         "type" : "object",

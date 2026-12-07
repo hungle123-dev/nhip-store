@@ -5,9 +5,12 @@ import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 
 import com.fashionshop.catalog.CatalogApi;
+import com.fashionshop.inventory.application.dto.LedgerQuery;
 import com.fashionshop.inventory.application.dto.RecordStockMovementCommand;
+import com.fashionshop.inventory.application.port.driven.StockReadPort;
 import com.fashionshop.inventory.application.port.driven.StockRepositoryPort;
 import com.fashionshop.inventory.application.port.driving.RecordStockMovementUseCase;
+import com.fashionshop.inventory.application.port.driving.StockQueryUseCase;
 import com.fashionshop.shared.application.IdempotencyStore;
 import com.fashionshop.shared.security.Roles;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -42,7 +45,8 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
  * BR-54 for inventory as a table, on the real services behind method security (see CatalogAccessMatrixTest
- * for why a web slice test cannot check this). US-23: STAFF works the stock as much as ADMIN.
+ * for why a web slice test cannot check this). US-23: STAFF works the stock as much as ADMIN, and reads it
+ * (INV-09).
  */
 @SpringJUnitConfig(InventoryAccessMatrixTest.Services.class)
 class InventoryAccessMatrixTest {
@@ -63,13 +67,25 @@ class InventoryAccessMatrixTest {
     private static final List<Outcome> STAFF_WORK =
             List.of(Outcome.ALLOWED, Outcome.ALLOWED, Outcome.DENIED, Outcome.DENIED);
 
-    private static final List<Row> MATRIX = List.of(new Row(
-            RecordStockMovementUseCase.class,
-            "execute",
-            STAFF_WORK,
-            ctx -> ctx.getBean(RecordStockMovementUseCase.class)
-                    .execute(new RecordStockMovementCommand(
-                            "RN1024-WHT-42", 1, "RECEIPT", null, "u1", UUID.randomUUID()))));
+    private static final List<Row> MATRIX = List.of(
+            new Row(
+                    RecordStockMovementUseCase.class,
+                    "execute",
+                    STAFF_WORK,
+                    ctx -> ctx.getBean(RecordStockMovementUseCase.class)
+                            .execute(new RecordStockMovementCommand(
+                                    "RN1024-WHT-42", 1, "RECEIPT", null, "u1", UUID.randomUUID()))),
+            new Row(
+                    StockQueryUseCase.class,
+                    "getLevel",
+                    STAFF_WORK,
+                    ctx -> ctx.getBean(StockQueryUseCase.class).getLevel("RN1024-WHT-42")),
+            new Row(
+                    StockQueryUseCase.class,
+                    "listMovements",
+                    STAFF_WORK,
+                    ctx -> ctx.getBean(StockQueryUseCase.class)
+                            .listMovements(new LedgerQuery("RN1024-WHT-42", null, 20))));
 
     @Autowired
     ApplicationContext context;
@@ -150,7 +166,7 @@ class InventoryAccessMatrixTest {
     /** The real service with mocked ports: no web, no database. */
     @Configuration(proxyBeanMethods = false)
     @EnableMethodSecurity
-    @Import(RecordStockMovementService.class)
+    @Import({RecordStockMovementService.class, StockQueryService.class})
     static class Services {
 
         @Bean
@@ -161,6 +177,11 @@ class InventoryAccessMatrixTest {
         @Bean
         StockRepositoryPort stock() {
             return mock(StockRepositoryPort.class);
+        }
+
+        @Bean
+        StockReadPort stockReads() {
+            return mock(StockReadPort.class);
         }
 
         /** Claims every key as new, so the call goes through to the guarded work. */

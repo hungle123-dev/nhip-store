@@ -6,11 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fashionshop.IntegrationTest;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,7 +26,7 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** INV-01 → INV-08 over real HTTP and PostgreSQL: the row lock is the database's behaviour, not ours. */
+/** INV-01 → INV-09 over real HTTP and PostgreSQL: the row lock is the database's behaviour, not ours. */
 @IntegrationTest
 class StockApiIT {
 
@@ -35,6 +37,9 @@ class StockApiIT {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    DataSource dataSource;
 
     StockApiIT(@Value("${local.server.port}") int port) {
         var base = RestClient.builder()
@@ -295,6 +300,77 @@ class StockApiIT {
         assertThat(ledgerLines(sku)).isEqualTo(1);
     }
 
+    @Test
+    void INV09_aSizeNeverReceivedShowsZeroAndAnUnknownCodeIs404() {
+        var sku = newSku();
+
+        var level = staff.get().uri("/stock/" + sku).retrieve().toEntity(String.class);
+        var unknown = staff.get().uri("/stock/NOPE-42").retrieve().toEntity(String.class);
+
+        assertThat(level.getStatusCode().value()).isEqualTo(200);
+        assertThat(json(level).at("/onHand").asInt()).isZero();
+        assertThat(json(level).at("/available").asInt()).isZero();
+        assertThat(unknown.getStatusCode().value()).isEqualTo(404);
+    }
+
+    @Test
+    void INV09_theLevelReadsWhatTheChangesLeft() {
+        var sku = newSku();
+        move(staff, sku, 10, "RECEIPT", null);
+        move(staff, sku, -3, "DAMAGED", null);
+
+        var level = json(staff.get().uri("/stock/" + sku).retrieve().toEntity(String.class));
+
+        assertThat(level.at("/onHand").asInt()).isEqualTo(7);
+        assertThat(level.at("/available").asInt()).isEqualTo(7);
+    }
+
+    /**
+     * Lesson G4.01 8.2: with an offset, a line received while someone is on page 1 pushes a line they have
+     * seen onto page 2. With the cursor, page 2 starts after the last line shown, whatever arrived since.
+     */
+    @Test
+    void INV09_pagesGoNewestFirstAndNeverRepeatALineWhileNewOnesArrive() {
+        var sku = newSku();
+        for (int i = 0; i < 5; i++) {
+            move(staff, sku, 1, "RECEIPT", null);
+        }
+
+        var first = movements(sku, null);
+        move(staff, sku, 1, "RECEIPT", null);
+        var second = movements(sku, first.at("/nextCursor").asString());
+        var third = movements(sku, second.at("/nextCursor").asString());
+
+        assertThat(onHandAfter(first)).containsExactly(5, 4);
+        assertThat(onHandAfter(second)).containsExactly(3, 2);
+        assertThat(onHandAfter(third)).containsExactly(1);
+        assertThat(third.has("nextCursor")).isFalse();
+    }
+
+    /** The cursor query is written so the index can serve it; a seq scan here would grow with the ledger. */
+    @Test
+    void INV09_aLedgerPageIsReadThroughItsIndex() throws Exception {
+        try (var connection = dataSource.getConnection();
+                var statement = connection.createStatement()) {
+            statement.execute("SET enable_seqscan = off");
+            var plan = new StringBuilder();
+            try (var rows = statement.executeQuery("EXPLAIN SELECT id FROM inventory.stock_movements"
+                    // Constants, as the bound parameters of the real query: a volatile function such as
+                    // gen_random_uuid() could not be used to search the index at all.
+                    + " WHERE sku_id = '0190a3c4-7b2e-7c1d-9e8f-000000000001'"
+                    + " AND (occurred_at, id) < ('2026-12-07T03:00:00Z', '0190a3c4-7b2e-7c1d-9e8f-000000000002')"
+                    + " ORDER BY occurred_at DESC, id DESC LIMIT 21")) {
+                while (rows.next()) {
+                    plan.append(rows.getString(1)).append(System.lineSeparator());
+                }
+            } finally {
+                statement.execute("RESET enable_seqscan");
+            }
+
+            assertThat(plan).contains("ix_stock_movements_sku_occurred").doesNotContain("Sort");
+        }
+    }
+
     private static ResponseEntity<String> move(RestClient client, String sku, int change, String reason, String note) {
         return move(client, sku, change, reason, note, UUID.randomUUID().toString());
     }
@@ -353,6 +429,17 @@ class StockApiIT {
                 .retrieve()
                 .toEntity(String.class);
         return code + "-42";
+    }
+
+    private JsonNode movements(String sku, String cursor) {
+        var uri = "/stock/" + sku + "/movements?limit=2" + (cursor == null ? "" : "&cursor=" + cursor);
+        return json(staff.get().uri(uri).retrieve().toEntity(String.class));
+    }
+
+    private static List<Integer> onHandAfter(JsonNode page) {
+        var values = new ArrayList<Integer>();
+        page.at("/items").forEach(line -> values.add(line.at("/onHandAfter").asInt()));
+        return values;
     }
 
     private int onHand(String sku) {

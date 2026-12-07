@@ -93,6 +93,15 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /** A query parameter that passed binding but cannot be read, such as a cursor we did not hand out. */
+    @ExceptionHandler(InvalidParameterException.class)
+    ProblemDetail handleInvalidParameter(InvalidParameterException ex) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ.");
+        decorate(problem, "VALIDATION_FAILED");
+        problem.setProperty("errors", List.of(new FieldViolation(ex.parameter(), String.valueOf(ex.getMessage()))));
+        return problem;
+    }
+
     /** Two edits committed at the same moment: the database version check caught the loser. */
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ProblemDetail handleConcurrentEdit(OptimisticLockingFailureException ex) {
