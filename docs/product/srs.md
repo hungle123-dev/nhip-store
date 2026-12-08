@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.17 | Slice 4: tình trạng size cho khách (INV-11, INV-12 ✅) | Tiếp theo: slice 5 |
+| Đang review | 0.18 | Slice 5a: menu danh mục (NAV-01, NAV-02, NAV-04 ✅) | Tiếp theo: slice 5b-1 (chi tiết sản phẩm) |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -236,10 +236,10 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 
 | ID | Yêu cầu | Nguồn | Kiểm chứng | TT |
 |---|---|---|---|---|
-| NAV-01 | Hệ thống phải trả cây danh mục 2 cấp (nhóm → loại), mỗi nút có tên, `path`, thứ tự hiển thị. | US-01, ADR-0008 | — | ⬜ 5 |
-| NAV-02 | Với mỗi giới tính `MEN`, `WOMEN`, `KIDS`, hệ thống phải cho biết loại nào có ít nhất một sản phẩm `ACTIVE` dành cho giới tính đó (sản phẩm `UNISEX` tính cho cả `MEN` và `WOMEN`), để menu ẩn loại rỗng. | ADR-0008 | — | ⬜ 5 |
+| NAV-01 | Hệ thống phải trả cây danh mục 2 cấp (nhóm → loại), mỗi nút có tên, `path`, thứ tự hiển thị. | US-01, ADR-0008 | `CategoryMenuServiceTest#NAV01_typesHangUnderTheirGroupInDisplayOrder`, `CategoryMenuServiceTest#NAV01_aGroupIsFoundWithItsTypesAndATypeByItsFullPath`, `CategoryControllerTest#NAV01_answersTheTreeToAGuestAndLetsBrowsersKeepItAMinute`, `CategoryControllerTest#NAV01_aTypeIsAskedForByGroupAndType`, `CategoryApiIT#NAV01_theTreeHasEveryGroupWithItsTypesInOrder`, `CatalogAccessMatrixTest#BR54_eachRoleMayCallOnlyItsUseCases` | ✅ |
+| NAV-02 | Với mỗi giới tính `MEN`, `WOMEN`, `KIDS`, hệ thống phải cho biết loại nào có ít nhất một sản phẩm `ACTIVE` dành cho giới tính đó (sản phẩm `UNISEX` tính cho cả `MEN` và `WOMEN`), để menu ẩn loại rỗng. | ADR-0008 | `GenderTest#NAV02_aUnisexProductIsListedUnderMenAndWomenButNotKids`, `GenderTest#NAV02_anyOtherProductIsListedUnderItsOwnMenuOnly`, `CategoryMenuServiceTest#NAV02_eachNodeListsTheMenusThatShowIt`, `CategoryMenuServiceTest#NAV02_aGroupWithNothingOnSaleIsInNoMenu`, `CategoryApiIT#NAV02_aTypeIsInTheMenusOfItsProductsOnSale`, `CategoryApiIT#NAV02_aTypeLeavesTheMenuWhenItsLastProductStopsSelling` | ✅ |
 | NAV-03 | Hệ thống phải hiểu đường dẫn `/{giới-tính}/{nhóm}[/{loại}]` với giới tính là `nam`, `nu` hoặc `tre-em`. Đường dẫn nhóm bao gồm mọi loại bên dưới. | US-01, ADR-0008 | — | ⬜ 7 |
-| NAV-04 | **Nếu** đường dẫn danh mục không tồn tại, **thì** hệ thống phải trả 404. | US-01 | — | ⬜ 5 |
+| NAV-04 | **Nếu** đường dẫn danh mục không tồn tại, **thì** hệ thống phải trả 404. | US-01 | `CategoryMenuServiceTest#NAV04_aPathThatIsNotInTheTreeIs404`, `CategoryControllerTest#NAV04_anUnknownPathIs404`, `CategoryApiIT#NAV04_aPathThatDoesNotExistIs404` | ✅ |
 
 ---
 
@@ -318,7 +318,9 @@ Những chỗ PRD chưa nói đủ để viết yêu cầu. Mỗi câu có **đ�
 | 2b-4 | Đăng bán, ngừng bán (cần ảnh để kiểm điều kiện của CAT-20) | CAT-19 → CAT-22 |
 | 3 | Tồn kho quản trị: nhập, điều chỉnh, nhật ký, cảnh báo sắp hết | INV-01 → INV-10 |
 | 4 | Tình trạng size cho khách | INV-11, INV-12 |
-| 5 | Cây danh mục, trang chi tiết | NAV-01, NAV-02, NAV-04, PDP-01 → PDP-07 |
+| 5a ✅ | Menu danh mục | NAV-01, NAV-02, NAV-04 |
+| 5b-1 | Chi tiết sản phẩm theo slug | PDP-01, PDP-02, PDP-04, PDP-07 |
+| 5b-2 | Mở thẳng một phối màu; tình trạng size trên trang chi tiết | PDP-03, PDP-05, PDP-06 |
 | 6 | Read model danh sách, lọc, sắp xếp, facet | BRW-01 → BRW-08, BRW-10, BRW-11 |
 | 7 | Storefront: menu, trang danh sách, trang chi tiết | NAV-03, BRW-09 (cùng các yêu cầu hiển thị ở trên) |
 
@@ -353,7 +355,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 | US-23 | INV-01 → INV-10 | 10 / 10 |
 | US-07 | INV-11, INV-12, PDP-03 → PDP-07, CAT-05, CAT-09 | 4 / 9 |
 | US-06 | PDP-01, PDP-02 | 0 / 2 |
-| US-01 | NAV-01 → NAV-04 | 0 / 4 |
+| US-01 | NAV-01 → NAV-04 | 3 / 4 |
 | US-02, US-04 | BRW-01 → BRW-12 | 0 / 12 |
 | US-24 (phần phân quyền) | CAT-26, CAT-27 | 2 / 2 |
 
@@ -361,6 +363,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.18 | Slice 5a: NAV-01, NAV-02, NAV-04 ✅. `GET /api/v1/categories` và `/categories/{nhóm}[/{loại}]` mở cho khách; mỗi nút kèm các menu (`MEN`, `WOMEN`, `KIDS`) có sản phẩm đang bán, `UNISEX` tính cho Nam và Nữ; trình duyệt được giữ 60 giây (`Cache-Control: public, max-age=60`), chưa cache ở backend. Tách slice 5 thành 5a, 5b-1, 5b-2. PDP-06: frontend ghép tình trạng size (INV-11) với chi tiết sản phẩm theo `skuCode`, vì catalog không được phụ thuộc inventory | Slice 5 trong một PR quá 400 dòng |
 | 0.17 | Slice 4: INV-11, INV-12 ✅. `GET /api/v1/variants/{code}/availability` mở cho khách, trả mức chứ không trả số; ngưỡng ⚙3 đọc từ `shop.inventory.customer-low-stock-threshold`; phối màu của sản phẩm DRAFT hoặc ARCHIVED trả 404 như mã không tồn tại; size chưa nhập kho là `OUT_OF_STOCK`; không cache, trả `Cache-Control: no-store` | Trang chi tiết cần tình trạng size luôn mới (US-07) |
 | 0.16 | Slice 3c-2: INV-10 ✅. Ngưỡng ⚙5 đọc từ `shop.inventory.low-stock-threshold`; danh sách phân trang theo số trang; size không còn trong catalog vẫn hiện, không có nhãn | US-23 hoàn tất |
 | 0.15 | Slice 3c-1: INV-09 ✅ (nhật ký phân trang bằng con trỏ, `limit` mặc định 20, tối đa 100). Chốt Q-S7: danh sách sắp hết chỉ gồm size đã từng nhập kho. Tách slice 3c thành 3c-1 (INV-09) và 3c-2 (INV-10) | Cả 3c trong một PR quá 400 dòng |
