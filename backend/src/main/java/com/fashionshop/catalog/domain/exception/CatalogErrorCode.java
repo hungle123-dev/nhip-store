@@ -11,6 +11,8 @@ public enum CatalogErrorCode implements ErrorCode {
     IMAGE_NOT_FOUND(ErrorCategory.NOT_FOUND),
     /** The category named in the request body does not exist: the request is wrong, the URL is not. */
     CATEGORY_NOT_FOUND(ErrorCategory.RULE_VIOLATION),
+    /** The category path in the URL does not exist: 404, unlike {@link #CATEGORY_NOT_FOUND} (NAV-04). */
+    CATEGORY_PATH_NOT_FOUND(ErrorCategory.NOT_FOUND),
     CATEGORY_NOT_LEAF(ErrorCategory.RULE_VIOLATION),
     SLUG_TAKEN(ErrorCategory.CONFLICT),
     VARIANT_CODE_TAKEN(ErrorCategory.CONFLICT),

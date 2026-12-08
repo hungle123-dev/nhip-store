@@ -18,6 +18,7 @@ import com.fashionshop.catalog.application.dto.RemoveSkuCommand;
 import com.fashionshop.catalog.application.dto.ReorderImagesCommand;
 import com.fashionshop.catalog.application.dto.UpdateProductDetailsCommand;
 import com.fashionshop.catalog.application.dto.UpdateVariantCommand;
+import com.fashionshop.catalog.application.port.driven.CategoryMenuPort;
 import com.fashionshop.catalog.application.port.driven.CategoryRepositoryPort;
 import com.fashionshop.catalog.application.port.driven.ImageStoragePort;
 import com.fashionshop.catalog.application.port.driven.ProductListPort;
@@ -26,6 +27,7 @@ import com.fashionshop.catalog.application.port.driving.AddImageUseCase;
 import com.fashionshop.catalog.application.port.driving.AddSkuUseCase;
 import com.fashionshop.catalog.application.port.driving.AddVariantUseCase;
 import com.fashionshop.catalog.application.port.driving.ArchiveProductUseCase;
+import com.fashionshop.catalog.application.port.driving.CategoryMenuUseCase;
 import com.fashionshop.catalog.application.port.driving.ChangeVariantPriceUseCase;
 import com.fashionshop.catalog.application.port.driving.CreateProductUseCase;
 import com.fashionshop.catalog.application.port.driving.ProductQueryUseCase;
@@ -97,6 +99,9 @@ class CatalogAccessMatrixTest {
     /** CAT-26: only ADMIN changes it. */
     private static final List<Outcome> WRITE = List.of(ALLOWED, DENIED, DENIED, DENIED);
 
+    /** NAV-01: the shop's menu is for everyone, guests included. */
+    private static final List<Outcome> EVERYONE = List.of(ALLOWED, ALLOWED, ALLOWED, ALLOWED);
+
     private static final UUID PRODUCT = UUID.randomUUID();
 
     /**
@@ -105,6 +110,16 @@ class CatalogAccessMatrixTest {
      * case; what it decides next does not matter.
      */
     private static final List<Row> MATRIX = List.of(
+            new Row(
+                    CategoryMenuUseCase.class,
+                    "getTree",
+                    EVERYONE,
+                    ctx -> ctx.getBean(CategoryMenuUseCase.class).getTree()),
+            new Row(
+                    CategoryMenuUseCase.class,
+                    "getCategory",
+                    EVERYONE,
+                    ctx -> ctx.getBean(CategoryMenuUseCase.class).getCategory("giay")),
             new Row(
                     ProductQueryUseCase.class,
                     "getProduct",
@@ -286,7 +301,8 @@ class CatalogAccessMatrixTest {
         ReorderImagesService.class,
         RemoveImageService.class,
         PublishProductService.class,
-        ArchiveProductService.class
+        ArchiveProductService.class,
+        CategoryMenuService.class
     })
     static class Services {
 
@@ -308,6 +324,11 @@ class CatalogAccessMatrixTest {
         @Bean
         CategoryRepositoryPort categories() {
             return mock(CategoryRepositoryPort.class);
+        }
+
+        @Bean
+        CategoryMenuPort menu() {
+            return mock(CategoryMenuPort.class);
         }
 
         @Bean

@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.14 | [SRS](srs.md) v0.17 |
+| Đang review | 0.15 | [SRS](srs.md) v0.18 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -949,21 +949,28 @@ Trang chi tiết là bước ngay trước khi thêm vào giỏ; sai ở đây l
 
 ## 5. Danh mục và menu (NAV)
 
-### NAV-01 · Cây danh mục 2 cấp ⬜ 5
+### NAV-01 · Cây danh mục 2 cấp ✅
 - **Bài:** G4.04 §8.3; G0.17 §4
-- **Học được:** đọc cây từ bảng tự tham chiếu và dựng nó trong bộ nhớ.
-- **Kiểm chứng:** viết ở slice 5.
+- **Học được:** đọc cây từ bảng tự tham chiếu và dựng nó trong bộ nhớ: một câu `SELECT` lấy cả bảng, rồi nhóm loại theo `parent_id`. Tìm một nút theo đường dẫn cũng tìm trong cây đã dựng, nên chỉ có một đường code.
+- **Bẫy:**
+  - Tìm loại chỉ theo slug cuối (`chay-bo`): `quan-ao/chay-bo` sẽ ra "Chạy bộ" của Giày. Phải so cả đường dẫn.
+  - Đường dẫn sai định dạng (`GIAY`) mà đưa vào `CategoryPath` sẽ ném lỗi 500. So chuỗi với cây có sẵn thì mọi đường dẫn lạ đều là 404.
+- **Kiểm chứng:** `CategoryMenuServiceTest#NAV01_typesHangUnderTheirGroupInDisplayOrder`, `CategoryApiIT#NAV01_theTreeHasEveryGroupWithItsTypesInOrder` (đúng dữ liệu seed), `CategoryControllerTest#NAV01_answersTheTreeToAGuestAndLetsBrowsersKeepItAMinute`, hai dòng `CategoryMenuUseCase` trong `CatalogAccessMatrixTest` (cả bốn vai đều được).
 
 <details><summary>Cây chỉ 2 cấp, có cần CTE đệ quy không?</summary>
 
 Không. Tải cả bảng (vài chục dòng) rồi nhóm theo cha trong Java là đủ. CTE đệ quy dành cho cây sâu không biết trước (G4.04 §8.3).
 </details>
 
-### NAV-02 · Ẩn loại rỗng ⬜ 5
+### NAV-02 · Ẩn loại rỗng ✅
 - **Bài:** G4.04 §5.3 (`EXISTS`); G4.10 §4.1
-- **Học được:** dùng `EXISTS` để hỏi "có ít nhất một" mà không đếm hết; xử lý `UNISEX` thuộc hai giới tính.
-- **Bẫy:** `JOIN` rồi `COUNT` để kiểm "có hay không", làm nhân dòng và đếm thừa.
-- **Kiểm chứng:** viết ở slice 5.
+- **Học được:** dùng `EXISTS` để hỏi "có ít nhất một" mà không đếm hết; xử lý `UNISEX` thuộc hai giới tính. SQL chỉ trả sự thật (giới tính nào có hàng đang bán); luật "unisex hiện ở Nam và Nữ" nằm ở `Gender.menus()` trong domain, test được bằng JUnit thuần.
+- **Bẫy:**
+  - `JOIN` rồi `COUNT` để kiểm "có hay không", làm nhân dòng và đếm thừa.
+  - Quên lọc `ACTIVE`: sản phẩm nháp làm loại hiện trên menu, khách bấm vào thấy trang trống.
+  - Nhóm (Giày) không chứa sản phẩm trực tiếp. Giới tính của nhóm là hợp các giới tính của các loại con.
+  - Cache menu ở backend thì phải xóa cache mỗi lần đăng bán hay ngừng bán. Ở 5a chỉ cho trình duyệt giữ 60 giây (`Cache-Control: public, max-age=60`): sản phẩm mới đăng có thể trễ tối đa một phút mới làm loại hiện lên.
+- **Kiểm chứng:** `GenderTest` (unisex → Nam và Nữ, không có Trẻ em), `CategoryMenuServiceTest#NAV02_eachNodeListsTheMenusThatShowIt`, `CategoryApiIT#NAV02_aTypeIsInTheMenusOfItsProductsOnSale` (nháp và đã ngừng bán không tính), `CategoryApiIT#NAV02_aTypeLeavesTheMenuWhenItsLastProductStopsSelling`. Thử phá: unisex chỉ còn Nam thì 2 test đỏ; bỏ điều kiện `ACTIVE` trong SQL thì 2 test tích hợp đỏ.
 
 <details><summary>Menu đọc rất nhiều mà ít đổi. Có nên cache?</summary>
 
@@ -980,10 +987,11 @@ Có thể cache với TTL ngắn, hoặc xóa cache khi có sản phẩm đăng 
 URL là cho người và cho tìm kiếm; mã nội bộ là hợp đồng giữa các hệ thống. Tách hai thứ thì đổi URL không phá API.
 </details>
 
-### NAV-04 · Danh mục không có thì 404 ⬜ 5
+### NAV-04 · Danh mục không có thì 404 ✅
 - **Bài:** G4.01 §5.3
-- **Học được:** trả 404 thật để trang không bị tìm kiếm lập chỉ mục như trang rỗng.
-- **Kiểm chứng:** viết ở slice 5.
+- **Học được:** trả 404 thật để trang không bị tìm kiếm lập chỉ mục như trang rỗng. Mã lỗi riêng `CATEGORY_PATH_NOT_FOUND` (404): khác `CATEGORY_NOT_FOUND` (422), là khi danh mục sai nằm trong body của request quản trị, tức request sai chứ URL không sai.
+- **Bẫy:** dùng lại `CATEGORY_NOT_FOUND` cho URL, nên trả 422 thay vì 404.
+- **Kiểm chứng:** `CategoryMenuServiceTest#NAV04_aPathThatIsNotInTheTreeIs404`, `CategoryControllerTest#NAV04_anUnknownPathIs404`, `CategoryApiIT#NAV04_aPathThatDoesNotExistIs404` (nhóm sai, loại sai, loại đặt dưới nhóm khác).
 
 <details><summary>Vì sao không trả 200 với danh sách rỗng?</summary>
 
@@ -1257,6 +1265,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.15 | Slice 5a: hoàn tất thẻ NAV-01, NAV-02, NAV-04 (cây đọc một lần, `EXISTS` theo giới tính, luật unisex ở domain, 404 riêng cho URL) | Thẻ phải khớp với code đã viết |
 | 0.14 | Slice 4: hoàn tất thẻ INV-11, INV-12 (mức thay cho số, biên 0/1/3/4, nháp trả 404, `no-store`, đọc tồn một lượt) | Thẻ phải khớp với code đã viết |
 | 0.13 | Slice 3c-2: hoàn tất thẻ INV-10 (index biểu thức, kiểm `Index Cond` chứ không chỉ tên index, N+1) | Thẻ phải khớp với code đã viết |
 | 0.12 | Slice 3c-1: hoàn tất thẻ INV-09 (con trỏ, index cùng thứ tự, bẫy `EXPLAIN` với hàm volatile) | Thẻ phải khớp với code đã viết |

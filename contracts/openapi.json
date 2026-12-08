@@ -741,6 +741,83 @@
         "tags" : [ "Admin stock" ]
       }
     },
+    "/api/v1/categories" : {
+      "get" : {
+        "operationId" : "tree",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CategoryTreeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Categories" ]
+      }
+    },
+    "/api/v1/categories/{group}" : {
+      "get" : {
+        "operationId" : "group",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "group",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CategoryNodeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Categories" ]
+      }
+    },
+    "/api/v1/categories/{group}/{type}" : {
+      "get" : {
+        "operationId" : "type",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "group",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "type",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CategoryNodeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Categories" ]
+      }
+    },
     "/api/v1/meta" : {
       "get" : {
         "operationId" : "meta",
@@ -848,6 +925,35 @@
         },
         "required" : [ "sizes", "variantCode" ]
       },
+      "CategoryNodeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "children" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CategoryNodeResponse"
+            }
+          },
+          "genders" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "MEN", "WOMEN", "KIDS", "UNISEX" ]
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "children", "genders", "name", "path", "sortOrder" ]
+      },
       "CategoryResponse" : {
         "type" : "object",
         "properties" : {
@@ -859,6 +965,18 @@
           }
         },
         "required" : [ "name", "path" ]
+      },
+      "CategoryTreeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CategoryNodeResponse"
+            }
+          }
+        },
+        "required" : [ "groups" ]
       },
       "CursorResponseLedgerLineResponse" : {
         "type" : "object",

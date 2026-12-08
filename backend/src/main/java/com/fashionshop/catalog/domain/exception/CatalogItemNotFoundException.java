@@ -6,7 +6,7 @@ import com.fashionshop.catalog.domain.valueobject.VariantCode;
 import com.fashionshop.shared.domain.DomainException;
 import java.util.Map;
 
-/** The product, colourway, size or image named in the URL does not exist. */
+/** The product, colourway, size, image or category named in the URL does not exist. */
 public class CatalogItemNotFoundException extends DomainException {
 
     private static final long serialVersionUID = 1L;
@@ -36,6 +36,12 @@ public class CatalogItemNotFoundException extends DomainException {
                 CatalogErrorCode.IMAGE_NOT_FOUND,
                 "Phối màu không có ảnh này.",
                 id.value().toString());
+    }
+
+    /** NAV-04: a real 404, so a mistyped menu address is not indexed as an empty page. */
+    public static CatalogItemNotFoundException category(String path) {
+        return new CatalogItemNotFoundException(
+                CatalogErrorCode.CATEGORY_PATH_NOT_FOUND, "Không có danh mục " + path + ".", path);
     }
 
     public static CatalogItemNotFoundException sku(String skuCode) {
