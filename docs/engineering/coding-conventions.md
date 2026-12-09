@@ -2,7 +2,7 @@
 
 | Trạng thái | Cập nhật | Liên quan |
 |---|---|---|
-| Chấp nhận | 2026-12-04 | [repo-structure.md](repo-structure.md), [ADR-0006](../adr/0006-monorepo-and-tooling.md), bài G1.03, G1.08, G1.10 |
+| Chấp nhận | 2026-12-09 | [repo-structure.md](repo-structure.md), [ADR-0006](../adr/0006-monorepo-and-tooling.md), [ADR-0011](../adr/0011-three-ring-module-layout.md), bài G1.03, G1.08, G1.09, G1.10 |
 
 ## 0. Nguyên tắc
 
@@ -61,24 +61,27 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
 ### 2.1. Định dạng và kiểm tra tĩnh
 - **Spotless + palantir-java-format**: tự định dạng, CI fail nếu chưa format (`./mvnw spotless:apply`).
 - **Checkstyle** (`config/checkstyle`, chỉ chạy trên `src/main`): method ≤ 40 dòng, cyclomatic complexity ≤ 10, tối đa 4 tham số, không `import *`. Code test được đặt tên kiểu `BR21_...` nên không áp luật đặt tên method của Checkstyle.
-- **Error Prone + NullAway**: bắt lỗi null lúc compile. Mặc định mọi thứ không null; chỗ được null thì đánh dấu `@Nullable` (JSpecify).
+- **Null:** mặc định mọi thứ không null; chỗ được null thì đánh dấu `@Nullable` (JSpecify). **Error Prone + NullAway chưa bật**: hiện `@Nullable` chỉ là tài liệu cho người đọc và IDE, chưa có gì chặn lúc compile.
 
 ### 2.2. Đặt tên
 | Loại | Mẫu | Ví dụ |
 |---|---|---|
 | Use case (ghi) | Port `<Động từ><Danh từ>UseCase extends UseCase<Command, View>`, cài đặt `<Động từ><Danh từ>Service.execute(...)` | `PlaceOrderUseCase` / `PlaceOrderService` |
 | Use case (đọc) | Gom theo aggregate: `<Aggregate>QueryUseCase` với `get…`, `list…`; cài đặt `<Aggregate>QueryService` | `ProductQueryUseCase.getProduct(id)` |
-| Command / Query | `<UseCase>Command`, `<Thứ cần lấy>Query` | `CancelOrderCommand`, `ProductListQuery` |
+| DTO của application (`application/dto`) | Chỉ năm hậu tố: `…Command` (vào use case ghi), `…Query` (vào use case đọc), `…View` (ra, kể cả một trang kết quả: `…PageView`), `…Input` (phần lồng trong command, hoặc dữ liệu vào trừu tượng như file tải lên), `…Cursor` (vị trí dừng của trang keyset, dùng ở cả query lẫn view) | `CancelOrderCommand`, `ProductListQuery`, `ProductView`, `LedgerPageView`, `PriceInput`, `ImageFileInput`, `LedgerCursor` |
 | API công khai của module | `<Module>Api`, cài đặt là `<Module>Facade` | `InventoryApi` / `InventoryFacade` |
-| Event | Danh từ + động từ quá khứ, là `record` | `OrderPlaced`, `AvailabilityChanged` |
-| Listener | `<Nguồn>EventsListener` | `PaymentEventsListener` |
+| Event | Danh từ + động từ quá khứ, là `record`. Event công khai ở `events/` của module; event chỉ dùng trong module ở `application/event/` | `OrderPlaced`, `ImageRemoved` |
+| Listener là adapter vào | `<Nguồn>EventsListener` trong `infrastructure/listener/`, chỉ gọi port vào (giống controller) | `PaymentEventsListener` |
+| Listener nội bộ, không đi qua use case | Tên nói việc nó làm, trong `application/service/`, package-private | `ImageFileCleaner` |
+| Job định kỳ | `<Động từ><Danh từ>Job` trong `application/service/` | `ExpireOrdersJob` |
 | REST | `<Resource>Controller`, `<Resource>AdminController` | `OrderController`, `ProductAdminController` |
 | DTO web | `<Hành động>Request`, `<Resource>Response`; enum của API `Api<Tên>` | `PlaceOrderRequest`, `OrderResponse`, `ApiGender` |
-| Port ra / Adapter | `<X>RepositoryPort` / `<X>PersistenceAdapter` | `OrderRepositoryPort` / `OrderPersistenceAdapter` |
+| Port ra cho aggregate / adapter | `<Aggregate>RepositoryPort` / `<Aggregate>PersistenceAdapter` | `OrderRepositoryPort` / `OrderPersistenceAdapter` |
+| Port ra chỉ đọc / adapter | `<X>Port` / `<X>Queries` (JdbcClient) | `ProductListPort` / `ProductListQueries` |
+| Port ra tới hệ thống ngoài / adapter | `<X>Port` / `<Công nghệ><X>Adapter` | `ImageStoragePort` / `S3ImageStorageAdapter` |
 | Lưu trữ | `<X>JpaEntity`, `<X>JpaRepository`, `<X>Mapper` | `OrderJpaEntity`, `OrderJpaRepository`, `OrderMapper` |
 | Mã lỗi của module | `<Module>ErrorCode` (enum implements `ErrorCode`) | `CatalogErrorCode` |
-| Query đọc bằng SQL | `<X>Queries` | `ProductSearchQueries` |
-| Exception | `<Điều sai>Exception` | `OutOfStockException`, `VoucherExpiredException` |
+| Exception của module | **Một** class `<Module>Exception extends DomainException`, mỗi lỗi một factory method đặt tên theo điều sai (mục 2.6) | `InventoryException.belowReserved(sku, change)` |
 | ID có kiểu | `<Entity>Id` (record bọc UUID) | `OrderId`, `SkuId` |
 | Boolean | `is/has/can…` | `isPrepaid()`, `canBeCancelled()` |
 | Hằng số cấu hình | Không hard-code; dùng `@ConfigurationProperties` | `OrderingProperties.reservationTtl()` |
@@ -101,6 +104,8 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
 - Quan hệ giữa các aggregate chỉ tham chiếu bằng **ID**, không bằng object. Ví dụ `OrderLine` giữ `SkuId`, không giữ `@ManyToOne Sku`.
 - `@OneToMany` giữa các class JPA của một aggregate: `cascade = ALL, orphanRemoval = true`, mặc định `LAZY`. Truy vấn đọc cần nhiều dữ liệu thì dùng `Queries` (JdbcClient), không dùng chuỗi lazy loading.
 - **`domain` chia ba:** `model/` (aggregate root, entity con, enum trạng thái), `valueobject/` (ID có kiểu, `Slug`, `VariantPrice`, spec…), `exception/` (`<Module>ErrorCode` và exception). Root và các entity con **luôn chung `model/`**, để method thay đổi của con (`Variant.reprice`, `Sku.create`) giữ package-private: chỉ root gọi được, trình biên dịch chặn đường vượt mặt root (bài G3.09 mục 4.5). Value object thì bất biến nên method của nó `public` cũng không phá được aggregate.
+- **`application/service` chứa mọi thứ điều phối nghiệp vụ, không chỉ use case:** `*Service` (cài đặt port vào), `<Module>Facade`, `*Job`, listener nội bộ và helper dùng chung của các use case (ví dụ `ProductEditor`). Tất cả **package-private**: ngoài package không ai gọi thẳng được, controller và module khác chỉ thấy interface. Đó là lý do chúng không tách ra package con (`facade/`, `listener/`…): tách ra thì phải mở `public`.
+- **Thời gian của entity** (`createdAt`, `updatedAt`) do domain giữ, lấy từ tham số `Instant now`, không dùng auditing của JPA (ADR-0011). `updatedAt` của root là thứ làm version tăng khi chỉ bảng con đổi (`Product.touch`). Thời gian của entity con (`Variant`, `Sku`, `ProductImage`) hiện chỉ để audit: giữ cho cùng một mẫu, không thêm luật dựa vào chúng khi chưa cần.
 - Use case trả **ảnh chụp chỉ đọc bằng giá trị thường** (`ProductView`) dựng trong transaction, không trả aggregate ra controller: không ai sửa được aggregate vòng qua root, và không còn gì lazy phải tải sau khi transaction đóng (`open-in-view: false`).
 - Một bảng chỉ có **một cách ghi**: hoặc JPA hoặc JdbcClient (xem lý do ở câu hỏi JPA/JdbcClient; ví dụ `stock_items` chỉ ghi bằng JdbcClient).
 
@@ -112,7 +117,10 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
 - Listener của event phải **idempotent**, và có test chạy cùng một event 2 lần.
 
 ### 2.6. Lỗi
-- Lỗi nghiệp vụ: lớp con của `DomainException`, mang theo một `ErrorCode` (enum): `OUT_OF_STOCK`, `ORDER_NOT_CANCELLABLE`…
+- **Hai loại lỗi** (bài G1.08 mục 6.1): input hợp lệ về định dạng nhưng phạm luật nghiệp vụ thì ném `DomainException` (ra 4xx); điều đáng lẽ không thể xảy ra, vì tầng web đã kiểm, thì ném `IllegalArgumentException` (ra 500, là bug).
+- **Mỗi module một exception:** `<Module>Exception extends DomainException`, tạo qua factory method theo từng lỗi (`CatalogException.slugTaken(slug)`), mang một `<Module>ErrorCode`. Mã HTTP do `ErrorCode.category()` quyết định, không do class, nên tách thêm class không cho thêm thông tin. Lỗi dùng chung nhiều module ở `shared.domain` (`StaleVersionException`, `IdempotencyKeyReusedException`).
+- Test kiểm **mã lỗi** (`CatalogErrorCode.SLUG_TAKEN`), không chỉ kiểm class exception.
+- `detail` là câu tiếng Việt cho người dùng, hiện viết ngay ở factory method của exception. Chuyển sang file message theo mã lỗi (i18n) là việc để sau, khi có ngôn ngữ thứ hai.
 - **Một** `GlobalExceptionHandler` duy nhất chuyển exception thành Problem Details (mục 3.4). Controller không tự `try/catch` để trả lỗi.
 - Không nuốt exception. Bắt exception thì phải xử lý thật, hoặc bọc lại kèm ngữ cảnh rồi ném tiếp.
 - Lỗi không lường trước trả 500, mang `traceId`, **không** trả stack trace ra ngoài.
@@ -241,7 +249,10 @@ Chỉ dùng `export default` ở những file Next.js bắt buộc (`page.tsx`, 
 | Tầng | Công cụ | Viết khi nào | Mục tiêu |
 |---|---|---|---|
 | Domain (unit) | JUnit (Jupiter 6, đi kèm Spring Boot 4) + AssertJ | Mọi luật BR, mọi chuyển trạng thái | Nhanh (< 10 giây toàn bộ), coverage domain ≥ 70% (NFR-09) |
-| Use case + DB (integration) | Testcontainers (PostgreSQL, Redis), `@SpringBootTest` theo module (`@ApplicationModuleTest`) | Mọi use case có ghi; mọi query JdbcClient | Dùng DB thật, không dùng H2 |
+| Use case (service) | JUnit + Mockito: port ra là mock (`Ports` của từng module), domain và helper là đồ thật | Mọi use case | Kiểm quyết định của use case, không cần Spring hay DB |
+| Phân quyền | Test ma trận (`<Module>AccessMatrixTest`): service thật sau proxy `@PreAuthorize`, mỗi use case × mỗi vai trò | Mỗi use case mới thêm một dòng | Deny by default không bị lọt |
+| Controller | `@WebMvcTest`, mock port vào | Mỗi endpoint | Kiểm mapping HTTP: status, header, body lỗi. `@PreAuthorize` **không** chạy ở đây |
+| Integration | Testcontainers (PostgreSQL), `@IntegrationTest`: một context, một container chung cho cả lần chạy; `*IT` | Mọi adapter persistence, mọi query JdbcClient, luồng HTTP thật (`*ApiIT`) | Dùng DB thật, không dùng H2 |
 | Concurrency | Integration test + `ExecutorService` | NFR-01, NFR-02 | 200 luồng, lặp lại nhiều lần |
 | Kiến trúc | Modulith verify + ArchUnit | Luôn chạy | — |
 | Hợp đồng API | `oasdiff` | Mỗi PR đổi API | — |
@@ -252,9 +263,9 @@ Chỉ dùng `export default` ở những file Next.js bắt buộc (`page.tsx`, 
 Quy ước:
 - Tên test mô tả hành vi, có ID luật nếu có: `BR21_codOrder_isConfirmedImmediately()`, `cancel_whenPacking_throwsOrderNotCancellable()`.
 - Cấu trúc **given / when / then**, ngăn bằng dòng trống.
-- Dữ liệu test dùng **builder**: `anOrder().withStatus(PAID).withLine(aLine().qty(2)).build()`. Không copy/paste tạo object dài dòng.
-- Chỉ mock **ranh giới ra ngoài** (cổng thanh toán, email, LLM). Không mock repository hay thứ mình tự viết.
-- Thời gian trong test dùng `MutableClock`. Test không bao giờ `sleep`.
+- Dữ liệu test dùng **fixture** của module (`CatalogFixtures.runningShoes()`, `Ports.details(...)`), không copy/paste tạo object dài dòng. Khi một aggregate cần nhiều biến thể dữ liệu thì chuyển sang builder (`anOrder().withStatus(PAID).build()`); hiện chưa có builder nào.
+- **Mock đúng ranh giới:** test service mock **port ra** (đó là ranh giới của use case); không mock domain, value object hay helper của chính module. Test integration không mock gì trong hệ thống, chỉ thay dịch vụ bên ngoài (S3Mock, cổng thanh toán).
+- Thời gian trong test dùng `Clock.fixed(...)` hoặc tham số `Instant` truyền thẳng vào domain. Khi cần thời gian trôi trong một test thì thêm `MutableClock` vào test của `shared`. Test không bao giờ `sleep`.
 - Mỗi bug sửa xong phải có test tái hiện bug đó.
 
 ---
@@ -275,7 +286,8 @@ Quy ước:
 ## 8. Tài liệu
 - Quyết định khó đảo ngược thì viết ADR (G3.10). Đổi requirement thì sửa PRD, tăng phiên bản, ghi lịch sử.
 - Mỗi module có Javadoc trong `package-info.java`: 3–5 dòng nói module làm gì, sở hữu dữ liệu gì, phát event gì.
-- Comment giải thích **vì sao**, không giải thích **cái gì**. Chỗ code lạ vì lý do nghiệp vụ thì ghi ID luật: `// BR-21: COD skips PENDING_PAYMENT`.
+- Comment giải thích **vì sao**, không giải thích **cái gì** (bài G1.08 mục 5). Chỗ code lạ vì lý do nghiệp vụ thì ghi ID luật: `// BR-21: COD skips PENDING_PAYMENT`. Dẫn ADR thì được (`ADR-0013`).
+- **Không dẫn bài học trong `src/main`** (`lesson G4.07 4`): người đọc code không có bộ bài học, nên chỉ cần giữ câu "vì sao". Bài học nào áp dụng ở đâu thì ghi trong thẻ học của [srs-learning.md](../product/srs-learning.md) và mục "Áp dụng bài học" của PR. Test có thể dẫn bài học khi giải thích một ca biên.
 - Sơ đồ module sinh tự động từ Spring Modulith (`Documenter`), không vẽ tay để tránh lệch với code.
 
 ## 9. Ai kiểm luật nào
@@ -284,7 +296,7 @@ Quy ước:
 |---|---|---|
 | Thụt lề, LF, UTF-8 | `.editorconfig`, `.gitattributes` | Editor, git |
 | Format Java / TS | Spotless / Prettier | pre-commit (lefthook) + CI |
-| Lint Java / TS | Checkstyle, Error Prone, NullAway / ESLint | CI (+ IDE) |
+| Lint Java / TS | Checkstyle (Error Prone, NullAway: chưa bật) / ESLint | CI (+ IDE) |
 | Định dạng commit | `scripts/check-commit-msg.sh` | commit-msg hook + CI (tiêu đề PR) |
 | Ranh giới module, kiến trúc | Spring Modulith verify, ArchUnit | `mvn test` + CI |
 | Breaking change API | oasdiff trên `contracts/openapi.json` | CI |

@@ -5,8 +5,9 @@ Bản tóm tắt của [quy ước code](docs/engineering/coding-conventions.md)
 1. **Chọn story** trong [PRD](docs/product/prd.md) (US-xx) và đọc các luật BR-xx liên quan.
 2. **Tạo nhánh** từ `main`: `<type>/<ID>-<mô-tả>`, ví dụ `feat/US-11-cart-merge`. Nhánh sống tối đa 3 ngày.
 3. **Viết test trước cho luật nghiệp vụ**, đặt tên theo ID: `BR21_codSkipsPendingPayment`.
-4. **Code** trong đúng module: `com.fashionshop.<module>.internal.{domain,application,web,persistence}`.
-   Gọi module khác qua `<Module>Api` hoặc nghe event của nó, không import `internal` của module khác.
+4. **Code** trong đúng module, theo ba vòng `com.fashionshop.<module>.{domain,application,infrastructure}`
+   (ADR-0011, mẫu ở `docs/engineering/repo-structure.md` mục 3).
+   Gọi module khác qua `<Module>Api` hoặc nghe event của nó, không import package con của module khác.
 5. **Đổi API?** Chạy `task contracts`, commit `contracts/openapi.json` và client sinh ra cùng PR.
    Đổi tên hay xóa field là breaking change: cần nhãn `breaking-api` và sửa frontend trong cùng PR.
 6. **Đổi database?** Thêm file Flyway mới `V<yyyyMMddHHmm>__<mô_tả>.sql`. Không sửa migration đã chạy.
