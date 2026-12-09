@@ -8,7 +8,7 @@ package com.fashionshop.shared.domain;
  * (docs/engineering/coding-conventions.md 3.4).
  *
  * <p>The domain states what <em>kind</em> of failure it is ({@link ErrorCategory}); only the web layer
- * knows which HTTP status that becomes (lesson G4.01, 12.1 decision 5).
+ * knows which HTTP status that becomes.
  */
 public interface ErrorCode {
 

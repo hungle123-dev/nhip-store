@@ -103,7 +103,7 @@ Những bài không gắn với một mốc mà dùng suốt dự án: G1.06–G
 | Transaction, UPDATE có điều kiện, khóa theo dòng | G4.06 §7; G4.07 §4 | `StockJdbcAdapter`, 50 lần đổi tồn cùng lúc | INV-01, INV-04 → INV-06 |
 | Migration chỉ tiến, constraint có tên, dữ liệu tham chiếu | G4.08 §4, §9 | `db/migration/V…`, `SchemaConventionsIT` | GEN-08 |
 | Cache: chỗ nào không được cache | G4.10 §5 | `Cache-Control: no-store` (tình trạng size), `max-age=60` (menu) | INV-12, NAV-02 |
-| Idempotency key trong cùng transaction | G4.12 §3, §6 | `IdempotencyStore`, `platform.idempotency_keys` | INV-07, [ADR-0014](../adr/0014-idempotency-key-claimed-in-the-business-transaction.md) |
+| Idempotency key trong cùng transaction | G4.12 §3, §6 | `IdempotencyPort`, `platform.idempotency_keys` | INV-07, [ADR-0014](../adr/0014-idempotency-key-claimed-in-the-business-transaction.md) |
 | Unit test, AAA, test tham số, `Clock` inject | G5.01 §6, §7, §11 | `StockStatusTest` (`@CsvSource` biên 0/1/3/4) | INV-11, CAT-22 |
 | Integration test một context, một container | G5.03 §5, §6, §7 | `@IntegrationTest`, `*ApiIT` | GEN-12, INV-06 |
 | Giá trị biên, bảng chuyển trạng thái | G5.06 §6, §7 | `StockStatusTest`, `ProductStatusTransitionTest` | INV-11, CAT-22 |
@@ -142,7 +142,7 @@ Những bài không gắn với một mốc mà dùng suốt dự án: G1.06–G
 | Đặt hàng: giữ hàng nguyên tử, UPDATE theo thứ tự `sku_id` (US-16) | `ordering`, `inventory` | G4.06 §7; G4.07 §4, §7; G0.15 §7 | [ADR-0004](../adr/0004-order-payment-consistency.md): tránh deadlock bằng thứ tự khóa |
 | Trả hàng khi hết hạn giữ (TTL 15 phút) | `inventory` | G4.07 §8 (`SKIP LOCKED`); G5.01 §11 | Job nhiều tiến trình không giẫm lên nhau; test bằng `Clock` |
 | Vòng đời đơn (state machine), hủy đơn (US-38), nhân viên chuyển trạng thái (US-24) | `ordering` | G3.05 §3; G3.06 §3; G5.06 §7 | Bảng chuyển trạng thái, test mọi ô |
-| `POST /orders` với idempotency key | `ordering` | G4.12 §6 | Dùng lại `IdempotencyStore` của M2 |
+| `POST /orders` với idempotency key | `ordering` | G4.12 §6 | Dùng lại `IdempotencyPort` của M2 |
 | Cổng thanh toán giả lập + VNPay sau này qua một interface | `payment` | G3.04 §2 (Adapter); G3.02 §5 | `PaymentGateway`: `FakeGateway`, `VnPayGateway` (M6) |
 | Webhook ký HMAC, `webhook_inbox` chống trùng | `payment` | G8.04 §6; G8.05 §6; G4.02 §8; G4.11 §6 | `ON CONFLICT DO NOTHING`; so chữ ký thời gian hằng định |
 | Báo kết quả thanh toán sang `ordering` bằng event | `payment` → `ordering` | G9.05 §3, §7; G4.11 §5, §6; G3.08 §6 | Outbox của Spring Modulith, listener idempotent |

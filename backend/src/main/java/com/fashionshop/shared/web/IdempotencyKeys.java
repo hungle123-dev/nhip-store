@@ -4,7 +4,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The {@code Idempotency-Key} header (INV-07, lesson G4.12 6.2). The client makes one UUID per intent, when the
+ * The {@code Idempotency-Key} header (INV-07). The client makes one UUID per intent, when the
  * user presses the button, and sends that same UUID with every retry of it.
  */
 public final class IdempotencyKeys {

@@ -15,7 +15,7 @@ import com.fashionshop.inventory.application.port.driving.RecordStockMovementUse
 import com.fashionshop.inventory.application.port.driving.StockQueryUseCase;
 import com.fashionshop.inventory.domain.valueobject.CustomerLowStockThreshold;
 import com.fashionshop.inventory.domain.valueobject.LowStockThreshold;
-import com.fashionshop.shared.application.IdempotencyStore;
+import com.fashionshop.shared.application.IdempotencyPort;
 import com.fashionshop.shared.security.Roles;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -213,8 +213,8 @@ class InventoryAccessMatrixTest {
 
         /** Claims every key as new, so the call goes through to the guarded work. */
         @Bean
-        IdempotencyStore idempotency() {
-            return mock(IdempotencyStore.class, CALLS_REAL_METHODS);
+        IdempotencyPort idempotency() {
+            return mock(IdempotencyPort.class, CALLS_REAL_METHODS);
         }
 
         @Bean

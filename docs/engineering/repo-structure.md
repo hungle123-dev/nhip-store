@@ -101,7 +101,7 @@ backend/
 ```
 shared/
 ├── domain/        Money, Quantity, TypedId (UUIDv7), DomainException, ErrorCode, Clock helpers
-├── application/   UseCase, Page, IdempotencyStore (port ghi nhận Idempotency-Key, ADR-0014)
+├── application/   UseCase, Page, IdempotencyPort (port ghi nhận Idempotency-Key, ADR-0014)
 ├── web/           GlobalExceptionHandler (Problem Details), PageResponse, CursorResponse và Cursors (phân trang con trỏ), IdempotencyKeys
 ├── persistence/   Converter JPA (Money), adapter của port Idempotency-Key. Không có lớp cha "audited":
 │                  thời gian do domain giữ (ADR-0011)

@@ -19,7 +19,7 @@ import com.fashionshop.inventory.domain.exception.InventoryException;
 import com.fashionshop.inventory.domain.model.MovementReason;
 import com.fashionshop.inventory.domain.model.StockMovement;
 import com.fashionshop.inventory.domain.valueobject.StockLevel;
-import com.fashionshop.shared.application.IdempotencyStore;
+import com.fashionshop.shared.application.IdempotencyPort;
 import com.fashionshop.shared.application.IdempotentRequest;
 import com.fashionshop.shared.domain.SkuId;
 import java.time.Clock;
@@ -41,7 +41,7 @@ class RecordStockMovementServiceTest {
     private final CatalogApi catalog = mock(CatalogApi.class);
     private final StockRepositoryPort stock = mock(StockRepositoryPort.class);
     /** Real {@code once}; {@code claim} answers "first time" unless a test says otherwise. */
-    private final IdempotencyStore idempotency = mock(IdempotencyStore.class, CALLS_REAL_METHODS);
+    private final IdempotencyPort idempotency = mock(IdempotencyPort.class, CALLS_REAL_METHODS);
 
     private final RecordStockMovementService service =
             new RecordStockMovementService(catalog, stock, idempotency, Clock.fixed(NOW, ZoneOffset.UTC));

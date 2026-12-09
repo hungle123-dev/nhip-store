@@ -14,21 +14,21 @@
    - (+) Dùng chung cho mọi endpoint mà controller không cần biết.
    - (−) Filter chạy **ngoài** transaction của use case. Muốn request song song thấy key thì key phải được commit trước, nên cần trạng thái `IN_PROGRESS`, trả 409 cho request trùng đang chạy, và cách gỡ key bị kẹt khi server sập giữa chừng (G4.12 §6.4).
    - (−) Phải tự quyết khi nào một lỗi 4xx/5xx được lưu lại và phát lại.
-2. **Ghi nhận key trong use case, cùng transaction với việc nghiệp vụ** (port `IdempotencyStore` ở `shared.application`).
+2. **Ghi nhận key trong use case, cùng transaction với việc nghiệp vụ** (port `IdempotencyPort` ở `shared.application`).
    - (+) Key và thay đổi tồn commit cùng nhau hoặc rollback cùng nhau. Không có `IN_PROGRESS`, không có key kẹt.
    - (+) Hai request cùng key tới cùng lúc: request sau **chờ** ở khóa chính cho tới khi request đầu xong, rồi đọc kết quả đã commit. Không cần 409.
    - (+) Request bị từ chối (404, 422) thì key cũng rollback, nên gửi lại được. An toàn vì lần từ chối không để lại thay đổi nào.
-   - (−) Mỗi use case cần idempotent phải gọi `IdempotencyStore.once(...)` và tự liệt kê các trường đưa vào hash.
+   - (−) Mỗi use case cần idempotent phải gọi `IdempotencyPort.once(...)` và tự liệt kê các trường đưa vào hash.
    - (−) Phát lại **kết quả của use case** (view), không phải byte HTTP. Controller dựng lại cùng response từ view đó.
 3. **Redis `SET NX`.** Nhanh, nhưng key ở Redis còn tồn ở PostgreSQL: không có transaction chung (G4.12 §6.4).
 
 ## Quyết định
 - Chọn **(2)**.
-- Port `shared.application.IdempotencyStore`:
+- Port `shared.application.IdempotencyPort`:
   - `claim` trả kết quả cũ hoặc rỗng;
   - `complete` lưu kết quả;
   - `once` gói hai bước trên.
-- Adapter `shared.persistence.JdbcIdempotencyStore` dùng `JdbcClient`:
+- Adapter `shared.persistence.IdempotencyPersistenceAdapter` dùng `JdbcClient`:
   1. `INSERT … ON CONFLICT (scope, idempotency_key) DO NOTHING`. Chèn được thì đây là lần đầu.
   2. Không chèn được thì đọc dòng đã có. Hash khác thì 422 `IDEMPOTENCY_KEY_REUSED`; hash khớp thì trả lại kết quả (JSONB).
   3. Làm xong việc thì `UPDATE … SET response` trong cùng transaction.
