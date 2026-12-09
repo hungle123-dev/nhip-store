@@ -151,6 +151,8 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
   - Không gọi `Instant.now()` / `LocalDateTime.now()` ngoài `shared.config`
   - Không dùng `@Autowired` trên field: chỉ dùng constructor injection
   - Không dùng `System.out` / `printStackTrace`
+  - Mỗi use case (cài đặt port vào) có `@PreAuthorize`
+  - **Đặt tên (mục 2.2):** port vào `*UseCase`, cài đặt là `*Service`; port ra `*Port`, cài đặt là `*Adapter` hoặc `*Queries`; `<Module>Api` cài đặt là `*Facade`; DTO cấp cao nhất trong `application.dto` chỉ mang hậu tố `Command`, `Query`, `View`, `Input`, `Cursor`; mỗi module đúng một exception, tên `<Module>Exception`
 
 ---
 
