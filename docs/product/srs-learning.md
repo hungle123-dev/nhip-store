@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Đi kèm |
 |---|---|---|
-| Đang review | 0.15 | [SRS](srs.md) v0.18 |
+| Đang review | 0.16 | [SRS](srs.md) v0.19 |
 
 Mỗi ID trong SRS là một use case nhỏ, và cũng là một bài thực hành. File này ghi, cho từng ID:
 
@@ -379,11 +379,12 @@ Sắp theo chữ cho ra `L, M, S, XL`. Thứ tự đúng là thứ tự nghiệp
 ### CAT-14 · Size không trùng trong phối màu ✅
 - **Bài:** G3.09 §4; G4.07 §6
 - **Học được:** giữ luật duy nhất cục bộ ở domain và bằng constraint `UNIQUE (variant_id, size_label)`.
-- **Kiểm chứng:** `ProductTest#sizeIsUniqueWithinAColourway`
+- **Bẫy:** tin rằng optimistic lock chặn được mọi cuộc đua. Hibernate ghi `INSERT` trước `UPDATE`, nên size thêm đồng thời vấp unique constraint trước khi version được kiểm. Constraint đó phải được dịch sang 409, kể cả `ux_skus_code` mà PostgreSQL báo trước `ux_skus_variant_size`.
+- **Kiểm chứng:** `ProductTest#sizeIsUniqueWithinAColourway`, `ProductPersistenceAdapterIT#racingSizeIsCaughtByTheUniqueConstraint`, `ProductPersistenceAdapterIT#everyUniqueValueAnAdminTypesHasATranslation`
 
 <details><summary>Luật này nằm trong aggregate, vậy constraint có thừa không?</summary>
 
-Không thừa. Hai admin cùng thêm size M vào cùng phối màu đều qua kiểm tra trong bộ nhớ; lớp optimistic lock chặn được, còn constraint là lưới cuối nếu có đường ghi khác.
+Không thừa. Hai admin cùng thêm size M vào cùng phối màu đều qua kiểm tra trong bộ nhớ, và cả hai đọc sản phẩm trước khi người kia commit nên cũng qua phép so version của adapter. Hibernate chạy `INSERT` size trước `UPDATE` version, nên người thứ hai bị chính unique constraint chặn. Constraint là lưới thật, không phải lưới dự phòng; vì vậy mọi unique constraint admin có thể chạm tới phải có bản dịch sang 409, và một test đọc `pg_constraint` để giữ điều đó.
 </details>
 
 ### CAT-15 · Đã đăng bán thì không xóa size ✅
@@ -1265,6 +1266,7 @@ Học xong một bài, tra ở đây để biết luyện bài đó ở ID nào.
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.16 | CAT-14: sửa câu trả lời "constraint có thừa không" (optimistic lock không chặn được cuộc đua thêm size), thêm bẫy và hai test mới | Bug 500 tìm thấy khi dọn dẹp trước M3 |
 | 0.15 | Slice 5a: hoàn tất thẻ NAV-01, NAV-02, NAV-04 (cây đọc một lần, `EXISTS` theo giới tính, luật unisex ở domain, 404 riêng cho URL) | Thẻ phải khớp với code đã viết |
 | 0.14 | Slice 4: hoàn tất thẻ INV-11, INV-12 (mức thay cho số, biên 0/1/3/4, nháp trả 404, `no-store`, đọc tồn một lượt) | Thẻ phải khớp với code đã viết |
 | 0.13 | Slice 3c-2: hoàn tất thẻ INV-10 (index biểu thức, kiểm `Index Cond` chứ không chỉ tên index, N+1) | Thẻ phải khớp với code đã viết |
