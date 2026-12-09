@@ -16,6 +16,7 @@ import com.fashionshop.inventory.application.port.driving.StockQueryUseCase;
 import com.fashionshop.inventory.domain.valueobject.CustomerLowStockThreshold;
 import com.fashionshop.inventory.domain.valueobject.LowStockThreshold;
 import com.fashionshop.shared.application.IdempotencyPort;
+import com.fashionshop.shared.application.PageRequest;
 import com.fashionshop.shared.security.Roles;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -97,7 +98,8 @@ class InventoryAccessMatrixTest {
                     StockQueryUseCase.class,
                     "listLowStock",
                     STAFF_WORK,
-                    ctx -> ctx.getBean(StockQueryUseCase.class).listLowStock(new LowStockQuery(1, 24))),
+                    ctx -> ctx.getBean(StockQueryUseCase.class)
+                            .listLowStock(new LowStockQuery(new PageRequest(1, 24)))),
             new Row(
                     AvailabilityQueryUseCase.class,
                     "getAvailability",

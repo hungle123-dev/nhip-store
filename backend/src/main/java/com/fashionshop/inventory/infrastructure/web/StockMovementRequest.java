@@ -15,7 +15,10 @@ import org.jspecify.annotations.Nullable;
 record StockMovementRequest(
         @NotNull @Min(-MAX_CHANGE) @Max(MAX_CHANGE) Integer change,
         @NotNull ApiMovementReason reason,
-        @Nullable @Size(max = 500) String note) {
+        @Nullable @Size(max = MAX_NOTE) String note) {
 
     static final int MAX_CHANGE = 100_000;
+
+    /** The domain's own limit, repeated because this layer does not see the domain; a test keeps them equal. */
+    static final int MAX_NOTE = 500;
 }

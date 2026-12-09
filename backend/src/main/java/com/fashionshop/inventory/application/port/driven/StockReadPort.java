@@ -4,6 +4,7 @@ import com.fashionshop.inventory.application.dto.LedgerCursor;
 import com.fashionshop.inventory.application.dto.LedgerLineView;
 import com.fashionshop.inventory.domain.valueobject.StockLevel;
 import com.fashionshop.shared.application.Page;
+import com.fashionshop.shared.application.PageRequest;
 import com.fashionshop.shared.domain.SkuId;
 import java.util.Collection;
 import java.util.List;
@@ -27,7 +28,7 @@ public interface StockReadPort {
      * INV-10: sizes received at least once (Q-S7) with {@code threshold} or fewer available, fewest first, then
      * by ID so the order never ties between pages.
      */
-    Page<LowStockRow> lowStock(int threshold, int page, int size);
+    Page<LowStockRow> lowStock(int threshold, PageRequest page);
 
     /** A row of the low-stock list before the catalog has named its size. */
     record LowStockRow(SkuId sku, StockLevel level) {}

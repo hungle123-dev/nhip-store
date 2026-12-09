@@ -4,7 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * INV-09: lines of one size's ledger, newest first. Out-of-range limits are clamped rather than refused, like
- * {@code PageQuery}.
+ * {@code PageRequest}.
  *
  * @param after the last line of the previous page; null for the first page
  */

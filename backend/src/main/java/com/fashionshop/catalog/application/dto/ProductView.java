@@ -15,9 +15,9 @@ import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A read-only snapshot of a product in plain values, taken inside the use case's transaction. The web layer builds JSON
- * from it without ever seeing a domain type, and nothing lazy is left to
- * load after the transaction has closed ({@code open-in-view} is off).
+ * A read-only snapshot of a product in plain values, taken inside the use case's transaction. The web layer
+ * builds JSON from it without ever seeing a domain type, and nothing lazy is left to load after the
+ * transaction has closed ({@code open-in-view} is off).
  */
 public record ProductView(
         UUID id,

@@ -8,8 +8,8 @@ import com.fashionshop.inventory.application.dto.LowStockQuery;
 import com.fashionshop.inventory.application.dto.LowStockView;
 import com.fashionshop.inventory.application.port.driving.StockQueryUseCase;
 import com.fashionshop.shared.application.Page;
+import com.fashionshop.shared.application.PageRequest;
 import com.fashionshop.shared.security.SecurityConfigTestAccess;
-import com.fashionshop.shared.web.PageQuery;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,8 +34,8 @@ class LowStockControllerTest {
     @Test
     void INV10_answersAPageWithLabelsAndTheThreeNumbers() {
         var row = new LowStockView("RN1024-WHT-42", "Nhịp Run", "Trắng", "42", 3, 1, 2);
-        given(stockQuery.listLowStock(new LowStockQuery(1, PageQuery.DEFAULT_SIZE)))
-                .willReturn(new Page<>(List.of(row), 1, PageQuery.DEFAULT_SIZE, 1));
+        given(stockQuery.listLowStock(new LowStockQuery(new PageRequest(1, PageRequest.DEFAULT_SIZE))))
+                .willReturn(new Page<>(List.of(row), 1, PageRequest.DEFAULT_SIZE, 1));
 
         var result = mvc.get().uri("/api/v1/admin/stock/low").exchange();
 
@@ -48,11 +48,11 @@ class LowStockControllerTest {
     /** Out-of-range paging is clamped like every page-numbered list, never refused. */
     @Test
     void INV10_pagingOutOfRangeIsClamped() {
-        given(stockQuery.listLowStock(new LowStockQuery(1, PageQuery.MAX_SIZE)))
-                .willReturn(new Page<>(List.of(), 1, PageQuery.MAX_SIZE, 0));
+        given(stockQuery.listLowStock(new LowStockQuery(new PageRequest(1, PageRequest.MAX_SIZE))))
+                .willReturn(new Page<>(List.of(), 1, PageRequest.MAX_SIZE, 0));
 
         mvc.get().uri("/api/v1/admin/stock/low?page=0&size=1000").exchange();
 
-        verify(stockQuery).listLowStock(new LowStockQuery(1, PageQuery.MAX_SIZE));
+        verify(stockQuery).listLowStock(new LowStockQuery(new PageRequest(1, PageRequest.MAX_SIZE)));
     }
 }

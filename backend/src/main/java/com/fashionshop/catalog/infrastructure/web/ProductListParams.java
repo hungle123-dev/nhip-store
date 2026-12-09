@@ -1,7 +1,7 @@
 package com.fashionshop.catalog.infrastructure.web;
 
 import com.fashionshop.catalog.application.dto.ProductListQuery;
-import com.fashionshop.shared.web.PageQuery;
+import com.fashionshop.shared.application.PageRequest;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Set;
@@ -20,10 +20,9 @@ record ProductListParams(
         @Nullable @Size(max = 100) String q) {
 
     ProductListQuery toQuery() {
-        var paging = PageQuery.of(page, size);
         var statuses = status == null
                 ? Set.<String>of()
                 : status.stream().map(ApiProductStatus::name).collect(Collectors.toSet());
-        return new ProductListQuery(paging.page(), paging.size(), statuses, q);
+        return new ProductListQuery(PageRequest.of(page, size), statuses, q);
     }
 }

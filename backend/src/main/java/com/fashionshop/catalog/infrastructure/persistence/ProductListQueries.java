@@ -99,15 +99,15 @@ class ProductListQueries implements ProductListPort {
 
         long total = jdbc.sql(COUNT).params(params).query(Long.class).single();
         if (total == 0) {
-            return new Page<>(List.of(), criteria.page(), criteria.size(), 0);
+            return criteria.page().page(List.of(), 0);
         }
         var rows = jdbc.sql(ROWS)
                 .params(params)
-                .param("limit", criteria.size())
-                .param("offset", criteria.offset())
+                .param("limit", criteria.page().size())
+                .param("offset", criteria.page().offset())
                 .query(ProductListQueries::row)
                 .list();
-        return new Page<>(rows, criteria.page(), criteria.size(), total);
+        return criteria.page().page(rows, total);
     }
 
     /** What the admin typed is text, not a pattern: "50%" must not mean "50 then anything" (CAT-29). */

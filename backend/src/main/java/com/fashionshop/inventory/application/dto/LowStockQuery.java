@@ -1,4 +1,6 @@
 package com.fashionshop.inventory.application.dto;
 
-/** INV-10: one page of the low-stock list, numbered from 1. */
-public record LowStockQuery(int page, int size) {}
+import com.fashionshop.shared.application.PageRequest;
+
+/** INV-10: one page of the low-stock list. */
+public record LowStockQuery(PageRequest page) {}

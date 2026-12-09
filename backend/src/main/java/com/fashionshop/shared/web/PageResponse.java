@@ -11,14 +11,11 @@ public record PageResponse<T>(List<T> items, PageMetadata page) {
         items = List.copyOf(items);
     }
 
-    public static <T> PageResponse<T> of(List<T> items, PageQuery query, long totalItems) {
-        long totalPages = totalItems == 0 ? 0 : (totalItems + query.size() - 1) / query.size();
-        return new PageResponse<>(items, new PageMetadata(query.page(), query.size(), totalItems, totalPages));
-    }
-
     /** The JSON shape of a page a use case returned. */
     public static <T> PageResponse<T> from(Page<T> page) {
-        return of(page.items(), new PageQuery(page.number(), page.size()), page.totalItems());
+        long totalPages = page.totalItems() == 0 ? 0 : (page.totalItems() + page.size() - 1) / page.size();
+        return new PageResponse<>(
+                page.items(), new PageMetadata(page.number(), page.size(), page.totalItems(), totalPages));
     }
 
     public <R> PageResponse<R> map(Function<? super T, R> mapper) {

@@ -23,6 +23,7 @@ import com.fashionshop.inventory.domain.exception.InventoryException;
 import com.fashionshop.inventory.domain.valueobject.LowStockThreshold;
 import com.fashionshop.inventory.domain.valueobject.StockLevel;
 import com.fashionshop.shared.application.Page;
+import com.fashionshop.shared.application.PageRequest;
 import com.fashionshop.shared.domain.SkuId;
 import java.time.Instant;
 import java.util.List;
@@ -113,11 +114,11 @@ class StockQueryServiceTest {
     @Test
     void INV10_asksForSizesAtOrBelowTheConfiguredThreshold() {
         var strict = new StockQueryService(catalog, stock, new LowStockThreshold(3));
-        given(stock.lowStock(3, 2, 10)).willReturn(new Page<>(List.of(), 2, 10, 0));
+        given(stock.lowStock(3, new PageRequest(2, 10))).willReturn(new Page<>(List.of(), 2, 10, 0));
 
-        strict.listLowStock(new LowStockQuery(2, 10));
+        strict.listLowStock(new LowStockQuery(new PageRequest(2, 10)));
 
-        then(stock).should().lowStock(3, 2, 10);
+        then(stock).should().lowStock(3, new PageRequest(2, 10));
     }
 
     /** One catalog call names the whole page: 24 rows must not mean 24 calls (N+1). */
@@ -125,7 +126,7 @@ class StockQueryServiceTest {
     void INV10_theCatalogNamesAWholePageInOneCall() {
         var a = new SkuId(UUID.randomUUID());
         var b = new SkuId(UUID.randomUUID());
-        given(stock.lowStock(5, 1, 24))
+        given(stock.lowStock(5, new PageRequest(1, 24)))
                 .willReturn(new Page<>(
                         List.of(new LowStockRow(a, new StockLevel(1, 0)), new LowStockRow(b, new StockLevel(4, 1))),
                         1,
@@ -136,7 +137,7 @@ class StockQueryServiceTest {
                         a, new SkuLabel(a, "RN1024-WHT-42", "Nhịp Run", "Trắng", "42"),
                         b, new SkuLabel(b, "RN1024-WHT-43", "Nhịp Run", "Trắng", "43")));
 
-        var page = service.listLowStock(new LowStockQuery(1, 24));
+        var page = service.listLowStock(new LowStockQuery(new PageRequest(1, 24)));
 
         then(catalog).should().describe(List.of(a, b));
         then(catalog).should(never()).findByCode(any());
@@ -149,11 +150,13 @@ class StockQueryServiceTest {
     @Test
     void INV10_aSizeTheCatalogNoLongerHasIsListedWithoutALabel() {
         var orphan = new SkuId(UUID.randomUUID());
-        given(stock.lowStock(5, 1, 24))
+        given(stock.lowStock(5, new PageRequest(1, 24)))
                 .willReturn(new Page<>(List.of(new LowStockRow(orphan, new StockLevel(2, 0))), 1, 24, 1));
         given(catalog.describe(any())).willReturn(Map.of());
 
-        var row = service.listLowStock(new LowStockQuery(1, 24)).items().getFirst();
+        var row = service.listLowStock(new LowStockQuery(new PageRequest(1, 24)))
+                .items()
+                .getFirst();
 
         assertThat(row.skuCode()).isNull();
         assertThat(row.available()).isEqualTo(2);

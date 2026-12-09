@@ -36,6 +36,6 @@ class ProductQueryService implements ProductQueryUseCase {
     @Override
     public Page<ProductSummaryView> listProducts(ProductListQuery query) {
         var statuses = query.statuses().stream().map(ProductStatus::valueOf).collect(Collectors.toSet());
-        return productList.list(new ProductListPort.Criteria(statuses, query.text(), query.page(), query.size()));
+        return productList.list(new ProductListPort.Criteria(statuses, query.text(), query.page()));
     }
 }

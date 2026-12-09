@@ -13,6 +13,7 @@ final class ApiFormats {
     static final int VARIANT_CODE_MAX = 32;
     static final String SIZE = "^[0-9A-Z.]{1,8}$";
     static final String GTIN = "^[0-9]{8,14}$";
+    static final int ALT_MAX = 150;
 
     private ApiFormats() {}
 }

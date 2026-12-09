@@ -13,6 +13,7 @@ import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.ProductStatus;
 import com.fashionshop.shared.application.Page;
+import com.fashionshop.shared.application.PageRequest;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -46,10 +47,12 @@ class ProductQueryServiceTest {
     void CAT28_listPassesStatusesAsDomainValuesAndTrimsTheSearch() {
         given(ports.productList.list(any())).willReturn(new Page<>(List.of(), 2, 10, 0));
 
-        var page = service.listProducts(new ProductListQuery(2, 10, Set.of("DRAFT", "ARCHIVED"), "  giay  "));
+        var page = service.listProducts(
+                new ProductListQuery(new PageRequest(2, 10), Set.of("DRAFT", "ARCHIVED"), "  giay  "));
 
         verify(ports.productList)
-                .list(new Criteria(Set.of(ProductStatus.DRAFT, ProductStatus.ARCHIVED), "giay", 2, 10));
+                .list(new Criteria(
+                        Set.of(ProductStatus.DRAFT, ProductStatus.ARCHIVED), "giay", new PageRequest(2, 10)));
         assertThat(page.number()).isEqualTo(2);
     }
 
@@ -57,8 +60,8 @@ class ProductQueryServiceTest {
     void CAT29_aBlankSearchIsNoSearch() {
         given(ports.productList.list(any())).willReturn(new Page<>(List.of(), 1, 24, 0));
 
-        service.listProducts(new ProductListQuery(1, 24, Set.of(), "   "));
+        service.listProducts(new ProductListQuery(new PageRequest(1, 24), Set.of(), "   "));
 
-        verify(ports.productList).list(new Criteria(Set.of(), null, 1, 24));
+        verify(ports.productList).list(new Criteria(Set.of(), null, new PageRequest(1, 24)));
     }
 }

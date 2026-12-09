@@ -60,7 +60,7 @@ class ProductImageAdminController {
             @PathVariable String code,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) @Nullable String ifMatch,
             @RequestPart("file") MultipartFile file,
-            @RequestParam(name = "alt", required = false) @Nullable @Size(max = 150) String alt) {
+            @RequestParam(name = "alt", required = false) @Nullable @Size(max = ApiFormats.ALT_MAX) String alt) {
         var command = new AddImageCommand(id, ETags.requireVersion(ifMatch), code, alt, new UploadedFile(file));
         var view = addImage.execute(command);
         return ResponseEntity.status(HttpStatus.CREATED)
