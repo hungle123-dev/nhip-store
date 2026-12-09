@@ -39,7 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Back-office product editing (US-22). Products are addressed by ID here, not slug, because a draft's slug
  * may still change. Every edit must send {@code If-Match} with the ETag it last saw: missing is 428, stale is
- * 412, so two admins never silently overwrite each other (lesson G4.01 10, G4.07 5).
+ * 412, so two admins never silently overwrite each other.
  */
 @RestController
 @Tag(name = "Admin products")

@@ -1,7 +1,7 @@
 package com.fashionshop.catalog.infrastructure.web;
 
 import com.fashionshop.catalog.application.dto.AddImageCommand;
-import com.fashionshop.catalog.application.dto.ImageFile;
+import com.fashionshop.catalog.application.dto.ImageFileInput;
 import com.fashionshop.catalog.application.dto.RemoveImageCommand;
 import com.fashionshop.catalog.application.dto.ReorderImagesCommand;
 import com.fashionshop.catalog.application.port.driving.AddImageUseCase;
@@ -69,7 +69,7 @@ class ProductImageAdminController {
     }
 
     /**
-     * IMG-06, IMG-07: the whole new order, so sending it twice ends in the same state (PUT, lesson G4.01 4).
+     * IMG-06, IMG-07: the whole new order, so sending it twice ends in the same state (PUT).
      * The current order again is not a change and keeps the ETag.
      */
     @PutMapping("/order")
@@ -99,7 +99,7 @@ class ProductImageAdminController {
     }
 
     /** The multipart file as the use case sees it; its name and {@code Content-Type} are left out on purpose. */
-    private record UploadedFile(MultipartFile file) implements ImageFile {
+    private record UploadedFile(MultipartFile file) implements ImageFileInput {
 
         @Override
         public long size() {

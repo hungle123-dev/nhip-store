@@ -1,6 +1,6 @@
 package com.fashionshop.catalog.infrastructure.storage;
 
-import com.fashionshop.catalog.application.dto.ImageFile;
+import com.fashionshop.catalog.application.dto.ImageFileInput;
 import com.fashionshop.catalog.application.port.driven.ImageStoragePort;
 import com.fashionshop.catalog.domain.valueobject.ImageId;
 import com.fashionshop.catalog.domain.valueobject.ImageType;
@@ -14,18 +14,18 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 /** Stores image files in an S3-compatible bucket (ADR-0012). */
 @Component
-class S3ImageStorage implements ImageStoragePort {
+class S3ImageStorageAdapter implements ImageStoragePort {
 
     /**
      * A key never changes content (a new upload gets a new key), so browsers and CDNs may keep a file for a
-     * year without asking again (lesson G9.01 7.3).
+     * year without asking again.
      */
     static final String CACHE_CONTROL = "public, max-age=31536000, immutable";
 
     private final S3Client s3;
     private final StorageProperties properties;
 
-    S3ImageStorage(S3Client s3, StorageProperties properties) {
+    S3ImageStorageAdapter(S3Client s3, StorageProperties properties) {
         this.s3 = s3;
         this.properties = properties;
     }
@@ -36,7 +36,7 @@ class S3ImageStorage implements ImageStoragePort {
     }
 
     @Override
-    public void store(String key, ImageType type, ImageFile file) {
+    public void store(String key, ImageType type, ImageFileInput file) {
         var request = PutObjectRequest.builder()
                 .bucket(properties.bucket())
                 .key(key)

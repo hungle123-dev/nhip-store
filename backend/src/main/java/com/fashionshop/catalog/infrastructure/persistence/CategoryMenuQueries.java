@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 /**
  * One query for the whole tree. "Is there at least one product on sale" is an {@code EXISTS} per gender, which
  * stops at the first match; a {@code JOIN} with {@code COUNT} would read every product only to compare the count
- * with zero (lesson G4.04 5.3).
+ * with zero.
  */
 @Component
 class CategoryMenuQueries implements CategoryMenuPort {

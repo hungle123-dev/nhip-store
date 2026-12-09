@@ -24,8 +24,7 @@ import java.util.stream.Collectors;
 
 /**
  * A colourway of a product: its own code, price, sizes and images (ADR-0003). Part of the
- * {@link Product} aggregate; every change goes through the product, so mutators are package-private
- * (lesson G3.09 4.5).
+ * {@link Product} aggregate; every change goes through the product, so mutators are package-private.
  */
 public final class Variant {
 

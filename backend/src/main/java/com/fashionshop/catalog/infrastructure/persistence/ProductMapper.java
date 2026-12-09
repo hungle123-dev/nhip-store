@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Copies between the domain aggregate and its table rows, in both directions (lesson G3.07 8.4). Writing
+ * Copies between the domain aggregate and its table rows, in both directions. Writing
  * updates the rows already loaded in place, matched by ID, so Hibernate only issues SQL for what changed.
  */
 @Component

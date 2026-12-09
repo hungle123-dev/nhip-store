@@ -2,8 +2,7 @@ package com.fashionshop.catalog.domain.model;
 
 /**
  * What a photo is used for (IMG-07), worked out from its place in {@link Variant#images()}. It is never
- * stored: with a flag next to the position, the two could disagree, or two photos could both be the main one
- * (lessons G0.17 5, G0.03 6).
+ * stored: with a flag next to the position, the two could disagree, or two photos could both be the main one.
  */
 public enum ImageRole {
     /** First photo: product cards and link previews. */

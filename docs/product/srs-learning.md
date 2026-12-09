@@ -625,7 +625,7 @@ STAFF cần tra mã SKU để nhập kho, nên được đọc. STAFF không c�
 - **Học được:** đặt lưu trữ file sau một driven port, để đổi ổ đĩa local sang object storage không đụng tới application; viết ADR có lựa chọn bị loại và điều kiện xem lại (ADR-0012).
 - **Bẫy:**
   - lưu ảnh dạng `bytea` trong PostgreSQL: database phình to, backup chậm, và không đưa được lên CDN;
-  - kiểu `MultipartFile` của Spring đi vào use case: application phụ thuộc HTTP. Use case nhận `ImageFile` (cỡ và cách mở stream), web bọc `MultipartFile` lại;
+  - kiểu `MultipartFile` của Spring đi vào use case: application phụ thuộc HTTP. Use case nhận `ImageFileInput` (cỡ và cách mở stream), web bọc `MultipartFile` lại;
   - chọn công cụ thay R2 mà không kiểm còn tải được không: MinIO đã ngừng phát hành image Docker công khai (cuối 2025), `minio/minio` không kéo được nữa. Dùng `adobe/s3mock`, ghim phiên bản.
 - **Kiểm chứng:** `ProductImageRulesTest#IMG01_aNewImageGoesLastAndTheProductCountsAsChanged`, `AddImageServiceTest#IMG01_storesTheFileThenSavesTheProductWithTheImageLast`, `ProductImageApiIT#IMG01_imagesGoLastAndTheStorefrontCanLoadTheOriginal`
 
@@ -735,9 +735,9 @@ Cờ và thứ tự có thể lệch nhau (hai ảnh cùng là chính, hoặc kh
   - xóa file trên S3 ngay trong use case: nếu commit hỏng sau đó (412 lúc flush, mất kết nối), dòng vẫn còn mà file đã mất, khách thấy ảnh vỡ;
   - "xóa sau commit, lỗi thì ghi log": process chết giữa commit và lệnh xóa thì file mồ côi mãi (kịch bản D, E của G9.05 §2). Outbox giữ event chưa xong để worker gửi lại;
   - quên `@EnableAsync`: `@ApplicationModuleListener` vẫn chạy sau commit nhưng trên thread của request, nên admin phải chờ cả lệnh xóa trên S3. Repo chưa bật async trước slice này;
-  - listener không idempotent. Event có thể đến hai lần; S3 trả 204 cho key không còn, nên xóa lại vô hại (`S3ImageStorageIT` kiểm trên S3 thật).
+  - listener không idempotent. Event có thể đến hai lần; S3 trả 204 cho key không còn, nên xóa lại vô hại (`S3ImageStorageAdapterIT` kiểm trên S3 thật).
 - **Làm khác bài:** G9.05 §3 tự viết bảng outbox và một job đọc nó. Ở đây dùng Event Publication Registry có sẵn của Spring Modulith, như ADR-0004 đã chọn.
-- **Kiểm chứng:** `ProductImageRulesTest#IMG08_aColourwayOfAProductOnSaleKeepsAtLeastThreeImages`, `ProductImageRulesTest#IMG08_aProductOnSaleMayGoDownToThreeImages`, `ProductImageRulesTest#IMG08_aDraftMayRemoveItsLastImage`, `ProductImageRulesTest#IMG08_anImageThatIsNotInTheColourwayIsNotFound`, `ProductImageRulesTest#IMG07_removingTheMainImageMakesTheHoverImageTheMainOne`, `RemoveImageServiceTest#IMG08_removesTheImageAndAnnouncesItsFileWithoutDeletingIt`, `RemoveImageServiceTest#IMG08_aRefusedRemovalAnnouncesNothing`, `ImageFileCleanerTest#IMG08_deletesTheFileEveryTimeTheEventArrives`, `S3ImageStorageIT#IMG08_aDeletedFileIsGoneAndDeletingItAgainSucceeds`, `ProductImageApiIT#IMG08_aRemovedImageLeavesTheListAndThenTheBucket`, `ProductImageApiIT#IMG08_aColourwayOfAProductOnSaleKeepsItsThreeImagesAndFiles`, `CatalogPropertiesTest#IMG08_theMinimumToKeepComesFromConfiguration`
+- **Kiểm chứng:** `ProductImageRulesTest#IMG08_aColourwayOfAProductOnSaleKeepsAtLeastThreeImages`, `ProductImageRulesTest#IMG08_aProductOnSaleMayGoDownToThreeImages`, `ProductImageRulesTest#IMG08_aDraftMayRemoveItsLastImage`, `ProductImageRulesTest#IMG08_anImageThatIsNotInTheColourwayIsNotFound`, `ProductImageRulesTest#IMG07_removingTheMainImageMakesTheHoverImageTheMainOne`, `RemoveImageServiceTest#IMG08_removesTheImageAndAnnouncesItsFileWithoutDeletingIt`, `RemoveImageServiceTest#IMG08_aRefusedRemovalAnnouncesNothing`, `ImageFileCleanerTest#IMG08_deletesTheFileEveryTimeTheEventArrives`, `S3ImageStorageAdapterIT#IMG08_aDeletedFileIsGoneAndDeletingItAgainSucceeds`, `ProductImageApiIT#IMG08_aRemovedImageLeavesTheListAndThenTheBucket`, `ProductImageApiIT#IMG08_aColourwayOfAProductOnSaleKeepsItsThreeImagesAndFiles`, `CatalogPropertiesTest#IMG08_theMinimumToKeepComesFromConfiguration`
 
 <details><summary>Vì sao luật này cùng gốc với CAT-20?</summary>
 

@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Putting a product on sale and taking it off (US-22). These are actions, not a field to set: publishing
  * checks what is missing (CAT-20), records the first publishing time, and fails when repeated (CAT-22). So
  * each is a {@code POST} to a named action rather than a {@code PATCH} of {@code status}, a knowing exception
- * to nouns-only URLs (lesson G4.01 3). Like every edit, it needs {@code If-Match}.
+ * to nouns-only URLs. Like every edit, it needs {@code If-Match}.
  */
 @RestController
 @Tag(name = "Admin products")

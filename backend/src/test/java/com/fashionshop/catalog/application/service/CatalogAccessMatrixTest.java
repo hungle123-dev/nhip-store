@@ -181,7 +181,7 @@ class CatalogAccessMatrixTest {
                     WRITE,
                     ctx -> ctx.getBean(AddImageUseCase.class)
                             .execute(new AddImageCommand(
-                                    PRODUCT, 0, "RN1024-WHT", null, new BytesImageFile(TestImages.png())))),
+                                    PRODUCT, 0, "RN1024-WHT", null, new BytesImageFileInput(TestImages.png())))),
             new Row(
                     ReorderImagesUseCase.class,
                     "execute",

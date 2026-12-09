@@ -9,4 +9,4 @@ public record AddImageCommand(
         long expectedVersion,
         String code,
         @Nullable String alt,
-        ImageFile file) {}
+        ImageFileInput file) {}

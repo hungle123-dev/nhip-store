@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * CAT-21, CAT-22: archives against the version the admin saw. Nothing is announced yet: the listing read model
- * that must react (BRW-11) arrives in slice 6, and the event is designed with it (lesson G3.09 9.4).
+ * that must react (BRW-11) arrives in slice 6, and the event is designed with it.
  */
 @Service
 @Transactional

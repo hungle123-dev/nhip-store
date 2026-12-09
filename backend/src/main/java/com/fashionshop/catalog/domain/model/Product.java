@@ -29,13 +29,13 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Aggregate root of the catalog: a product with its colourways and sizes (ADR-0003, lesson G3.09 4).
- * Plain Java: how it is stored is the persistence adapter's business (lesson G3.07 8.4).
+ * Aggregate root of the catalog: a product with its colourways and sizes (ADR-0003).
+ * Plain Java: how it is stored is the persistence adapter's business.
  *
  * <p>Every change goes through a method of this class, which keeps the rules that span the whole cluster
  * (unique colour per product, unique size per colourway, BR-02 prices, BR-10 limits). Each method ends with
  * {@link #touch(Instant)}: {@code updatedAt} is the time of the last change anywhere in the product, and
- * {@code version} counts those changes for optimistic locking (lesson G4.07 5).
+ * {@code version} counts those changes for optimistic locking.
  */
 public final class Product {
 
@@ -154,7 +154,7 @@ public final class Product {
 
     /**
      * IMG-06, IMG-07: the first image becomes the main one, the second the hover one. Sending the current
-     * order again is not a change, so the version stays where it is (PUT is idempotent, lesson G4.01 4).
+     * order again is not a change, so the version stays where it is (PUT is idempotent).
      */
     public void reorderImages(VariantCode code, List<ImageId> order, Instant now) {
         if (variant(code).reorderImages(order, now)) {
@@ -164,8 +164,8 @@ public final class Product {
 
     /**
      * IMG-08: while the product is on sale, each colourway keeps at least ⚙3 images, the same floor CAT-20 checks
-     * when publishing; an invariant holds for the whole time in a state, not only on the way in (lesson G3.09
-     * 4.1). A draft or archived product may go down to none.
+     * when publishing; an invariant holds for the whole time in a state, not only on the way in. A draft or archived
+     * product may go down to none.
      *
      * @return the removed image, so the caller can discard its file once the change is committed
      */
@@ -219,8 +219,8 @@ public final class Product {
     }
 
     /**
-     * The admin edited the version they last saw; reject the change if someone saved in between
-     * (lesson G4.07 5.4). The database check at flush still catches two saves racing past this line.
+     * The admin edited the version they last saw; reject the change if someone saved in between. The database check at
+     * flush still catches two saves racing past this line.
      */
     public void ensureVersion(long expected) {
         if (version() != expected) {
@@ -278,7 +278,7 @@ public final class Product {
         return version;
     }
 
-    /** Colourways in display order. A copy: changes go through the product (lesson G3.09 4.5). */
+    /** Colourways in display order. A copy: changes go through the product. */
     public List<Variant> variants() {
         return List.copyOf(variants);
     }

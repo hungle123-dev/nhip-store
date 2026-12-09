@@ -1,7 +1,7 @@
 package com.fashionshop.catalog.application.service;
 
 import com.fashionshop.catalog.application.dto.AddImageCommand;
-import com.fashionshop.catalog.application.dto.ImageFile;
+import com.fashionshop.catalog.application.dto.ImageFileInput;
 import com.fashionshop.catalog.application.dto.ProductView;
 import com.fashionshop.catalog.application.port.driven.ImageStoragePort;
 import com.fashionshop.catalog.application.port.driving.AddImageUseCase;
@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  * </ol>
  *
  * <p>Storing before saving means a failed save leaves at worst an unreferenced file, never a row that points
- * at nothing (lesson G9.05 2).
+ * at nothing.
  */
 @Service
 @Transactional
@@ -57,7 +57,7 @@ class AddImageService implements AddImageUseCase {
         });
     }
 
-    private static byte[] header(ImageFile file) {
+    private static byte[] header(ImageFileInput file) {
         try (var in = file.open()) {
             return in.readNBytes(ImageType.HEADER_LENGTH);
         } catch (IOException e) {

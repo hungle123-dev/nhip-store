@@ -16,7 +16,7 @@ class ImageFileCleanerTest {
     /**
      * The registry may deliver an event twice (after a crash between the delete and marking it done); the
      * second delivery must simply delete again (coding-conventions 112). That a missing key deletes fine is
-     * checked against a real S3 API in S3ImageStorageIT.
+     * checked against a real S3 API in S3ImageStorageAdapterIT.
      */
     @Test
     void IMG08_deletesTheFileEveryTimeTheEventArrives() {

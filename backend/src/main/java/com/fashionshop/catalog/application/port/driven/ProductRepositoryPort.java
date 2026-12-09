@@ -8,7 +8,7 @@ import com.fashionshop.shared.domain.SkuId;
 import java.util.Optional;
 
 /**
- * Port: what the use cases need from storage, in domain words (lesson G3.07 6.3, G3.09 10.1). One per
+ * Port: what the use cases need from storage, in domain words. One per
  * aggregate root; the adapter in {@code persistence} decides how, the domain never knows a database exists.
  */
 public interface ProductRepositoryPort {

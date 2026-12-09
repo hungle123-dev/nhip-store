@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * IMG-08, IMG-10: removes an image against the version the admin saw. The file is not touched here: calling
  * object storage inside the transaction would hold a database connection, and a delete that ran before a
- * failed commit would leave a row pointing at nothing (coding-conventions 111, lesson G9.05 2). Instead the
+ * failed commit would leave a row pointing at nothing (coding-conventions 111). Instead the
  * removal publishes {@link ImageRemoved}, stored with the change, and {@link ImageFileCleaner} deletes the file
  * after the commit.
  */
