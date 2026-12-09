@@ -137,7 +137,7 @@ ordering/
 │   │   └── OrderCode.java          NP-YYMMDD-XXXX
 │   └── exception/
 │       ├── OrderingErrorCode.java  enum implements shared ErrorCode
-│       └── OrderingException.java  một class cho cả module, factory theo từng lỗi: notCancellable(code)
+│       └── OrderingException.java  một class cho cả module; lỗi dùng nhiều chỗ có factory: notCancellable(code)
 │
 ├── application/                    VÒNG GIỮA. Điều phối use case, ranh giới transaction
 │   ├── dto/                        Giá trị thường, không kiểu domain. Chỉ Command, Query, View, Input, Cursor

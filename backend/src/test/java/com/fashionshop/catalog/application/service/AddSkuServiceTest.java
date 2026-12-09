@@ -13,8 +13,7 @@ import static org.mockito.Mockito.never;
 
 import com.fashionshop.catalog.application.dto.AddSkuCommand;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.shared.domain.StaleVersionException;
 import org.junit.jupiter.api.Test;
@@ -46,8 +45,7 @@ class AddSkuServiceTest {
         assertThatThrownBy(() -> service.execute(
                         new AddSkuCommand(product.id().value(), product.version(), "NR-WHT", "42", 42, GTIN)))
                 .isInstanceOfSatisfying(
-                        IdentifierTakenException.class,
-                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.GTIN_TAKEN));
+                        CatalogException.class, e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.GTIN_TAKEN));
         then(ports.products).should(never()).save(any());
     }
 
@@ -68,7 +66,9 @@ class AddSkuServiceTest {
 
         assertThatThrownBy(() -> service.execute(
                         new AddSkuCommand(product.id().value(), product.version(), "not a code", "42", 42, null)))
-                .isInstanceOf(CatalogItemNotFoundException.class);
+                .isInstanceOfSatisfying(
+                        CatalogException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.VARIANT_NOT_FOUND));
     }
 
     private static Product withWhite() {

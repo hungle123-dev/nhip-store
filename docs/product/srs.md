@@ -2,7 +2,7 @@
 
 | Trạng thái | Phiên bản | Người viết | Người duyệt | Cập nhật |
 |---|---|---|---|---|
-| Đang review | 0.18 | Slice 5a: menu danh mục (NAV-01, NAV-02, NAV-04 ✅) | Tiếp theo: slice 5b-1 (chi tiết sản phẩm) |
+| Đang review | 0.19 | Dọn dẹp trước M3: CAT-14 trả 409 cả khi hai admin cùng thêm một size | Tiếp theo: slice 5b-1 (chi tiết sản phẩm) |
 
 > **PRD** ([prd.md](prd.md)) nói **làm gì, cho ai, vì sao**, và giữ ưu tiên (P0/P1/P2), mốc (M0–M9), luật nghiệp vụ gốc (BR, phụ lục E).
 > **SRS** (tài liệu này) nói hệ thống **phải** làm chính xác những gì: mỗi yêu cầu là một câu, có ID, có biên, có trường hợp lỗi, và có test kiểm chứng.
@@ -152,7 +152,7 @@ Quy tắc phức tạp có thêm **ví dụ Given–When–Then** ngay dưới b
 | CAT-11 | **Khi** quản trị viên đổi giá, hệ thống phải thay **toàn bộ** giá của phối màu (giá gốc, giá sale, khung giờ) bằng giá mới; trường bỏ trống nghĩa là không có. | BR-02 | `ProductTest#BR02_changePriceReplacesTheWholePrice` | ✅ |
 | CAT-12 | Hệ thống phải tính giá hiện hành và % giảm theo BR-02 tại thời điểm trả response. | BR-02 | `VariantPriceTest` | ✅ |
 | CAT-13 | **Khi** quản trị viên thêm size, hệ thống phải sinh mã SKU `<code>-<size>` và sắp các size theo `sizeOrder`. | ADR-0003 | `ProductTest#addSkuBuildsTheCodeAndSortsBySizeOrder`, `AddSkuServiceTest#addsTheSizeWithACodeBuiltFromTheColourway` | ✅ |
-| CAT-14 | **Nếu** size đã có trong phối màu, **thì** hệ thống phải từ chối với 409 `DUPLICATE_SIZE`. | ADR-0003 | `ProductTest#sizeIsUniqueWithinAColourway` | ✅ |
+| CAT-14 | **Nếu** size đã có trong phối màu, **thì** hệ thống phải từ chối với 409 `DUPLICATE_SIZE`. | ADR-0003 | `ProductTest#sizeIsUniqueWithinAColourway`, `ProductPersistenceAdapterIT#racingSizeIsCaughtByTheUniqueConstraint` | ✅ |
 | CAT-15 | **Trong khi** sản phẩm không ở `DRAFT`, hệ thống phải từ chối xóa size với 422 `SKU_NOT_REMOVABLE`, vì tồn kho và đơn hàng tham chiếu tới nó. | US-22 | `ProductTest#draftCanRemoveASize`, `ProductTest#publishedProductKeepsItsSizesBecauseStockAndOrdersPointAtThem` | ✅ |
 | CAT-16 | **Nếu** sản phẩm, phối màu hoặc size trên URL không tồn tại (kể cả mã sai định dạng), **thì** hệ thống phải trả 404 với `PRODUCT_NOT_FOUND`, `VARIANT_NOT_FOUND` hoặc `SKU_NOT_FOUND`. | — | `ProductAdminControllerTest#unknownProductIs404`, `ProductAdminControllerTest#unknownColourwayIs404`, `AddSkuServiceTest#aColourwayCodeThatCannotExistIsNotFound`, `ProductTest#draftCanRemoveASize` | ✅ |
 | CAT-17 | **Khi** bất kỳ phần nào của sản phẩm thay đổi (kể cả chỉ giá một phối màu), hệ thống phải tăng phiên bản của sản phẩm. | Kiến trúc §9 | `ProductPersistenceAdapterIT#changingOnlyAPriceStillBumpsTheProductVersion` | ✅ |
@@ -363,6 +363,7 @@ Cuối file có bảng ánh xạ ngược từ bài học sang ID, để học x
 
 | Phiên bản | Thay đổi | Lý do |
 |---|---|---|
+| 0.19 | CAT-14: thêm `ProductPersistenceAdapterIT#racingSizeIsCaughtByTheUniqueConstraint`. Hai admin cùng thêm một size trước đây nhận 500, vì constraint `ux_skus_code` báo trước `ux_skus_variant_size` và chưa được dịch sang 409 | Bug tìm thấy khi dọn dẹp trước M3 |
 | 0.18 | Slice 5a: NAV-01, NAV-02, NAV-04 ✅. `GET /api/v1/categories` và `/categories/{nhóm}[/{loại}]` mở cho khách; mỗi nút kèm các menu (`MEN`, `WOMEN`, `KIDS`) có sản phẩm đang bán, `UNISEX` tính cho Nam và Nữ; trình duyệt được giữ 60 giây (`Cache-Control: public, max-age=60`), chưa cache ở backend. Tách slice 5 thành 5a, 5b-1, 5b-2. PDP-06: frontend ghép tình trạng size (INV-11) với chi tiết sản phẩm theo `skuCode`, vì catalog không được phụ thuộc inventory | Slice 5 trong một PR quá 400 dòng |
 | 0.17 | Slice 4: INV-11, INV-12 ✅. `GET /api/v1/variants/{code}/availability` mở cho khách, trả mức chứ không trả số; ngưỡng ⚙3 đọc từ `shop.inventory.customer-low-stock-threshold`; phối màu của sản phẩm DRAFT hoặc ARCHIVED trả 404 như mã không tồn tại; size chưa nhập kho là `OUT_OF_STOCK`; không cache, trả `Cache-Control: no-store` | Trang chi tiết cần tình trạng size luôn mới (US-07) |
 | 0.16 | Slice 3c-2: INV-10 ✅. Ngưỡng ⚙5 đọc từ `shop.inventory.low-stock-threshold`; danh sách phân trang theo số trang; size không còn trong catalog vẫn hiện, không có nhãn | US-23 hoàn tất |

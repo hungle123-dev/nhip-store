@@ -10,7 +10,7 @@ import static org.mockito.Mockito.never;
 
 import com.fashionshop.catalog.application.dto.PublishProductCommand;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.shared.domain.StaleVersionException;
 import org.junit.jupiter.api.Test;
@@ -37,7 +37,7 @@ class PublishProductServiceTest {
 
         assertThatThrownBy(() -> service.execute(command(product, product.version())))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.NOT_PUBLISHABLE));
         then(ports.products).should(never()).save(any());
     }

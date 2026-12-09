@@ -1,7 +1,7 @@
 package com.fashionshop.catalog.domain.valueobject;
 
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.shared.domain.Money;
 import java.time.Instant;
 import java.util.HashMap;
@@ -61,24 +61,24 @@ public record VariantPrice(
 
     private static void checkWindow(@Nullable Money salePrice, @Nullable Instant startsAt, @Nullable Instant endsAt) {
         if (salePrice == null && (startsAt != null || endsAt != null)) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.INVALID_SALE_WINDOW, "Chỉ đặt khung giờ sale khi có giá sale.", Map.of());
         }
         if (startsAt != null && endsAt != null && !startsAt.isBefore(endsAt)) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.INVALID_SALE_WINDOW,
                     "Giờ kết thúc sale phải sau giờ bắt đầu.",
                     Map.of("saleStartsAt", startsAt.toString(), "saleEndsAt", endsAt.toString()));
         }
     }
 
-    private static CatalogRuleViolationException violation(
+    private static CatalogException violation(
             CatalogErrorCode error, String message, Money listPrice, @Nullable Money salePrice) {
         Map<String, Object> arguments = new HashMap<>();
         arguments.put("listPrice", listPrice.amount());
         if (salePrice != null) {
             arguments.put("salePrice", salePrice.amount());
         }
-        return new CatalogRuleViolationException(error, message, arguments);
+        return new CatalogException(error, message, arguments);
     }
 }

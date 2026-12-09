@@ -4,7 +4,7 @@ import com.fashionshop.catalog.application.dto.AddVariantCommand;
 import com.fashionshop.catalog.application.dto.ProductView;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.application.port.driving.AddVariantUseCase;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.ColorFamily;
 import com.fashionshop.catalog.domain.valueobject.NewVariant;
 import com.fashionshop.catalog.domain.valueobject.VariantCode;
@@ -43,7 +43,7 @@ class AddVariantService implements AddVariantUseCase {
         return editor.edit(command.productId(), command.expectedVersion(), product -> {
             // After the version check: an outdated request is 412 whatever else is wrong with it (GEN-11).
             if (products.existsByVariantCode(spec.code())) {
-                throw IdentifierTakenException.variantCode(spec.code());
+                throw CatalogException.variantCodeTaken(spec.code());
             }
             product.addVariant(variantId, spec, clock.instant());
         });

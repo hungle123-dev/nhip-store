@@ -14,7 +14,8 @@ import static org.mockito.Mockito.never;
 
 import com.fashionshop.catalog.application.dto.ProductView.ImageView;
 import com.fashionshop.catalog.application.dto.ReorderImagesCommand;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
+import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.catalog.domain.model.ProductImage;
 import com.fashionshop.catalog.domain.valueobject.ImageId;
@@ -68,7 +69,9 @@ class ReorderImagesServiceTest {
 
         assertThatThrownBy(() -> service.execute(
                         new ReorderImagesCommand(product.id().value(), product.version(), "not a code", List.of())))
-                .isInstanceOf(CatalogItemNotFoundException.class);
+                .isInstanceOfSatisfying(
+                        CatalogException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.VARIANT_NOT_FOUND));
     }
 
     private static ReorderImagesCommand command(Product product, List<UUID> order) {

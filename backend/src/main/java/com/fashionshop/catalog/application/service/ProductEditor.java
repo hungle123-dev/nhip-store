@@ -7,8 +7,7 @@ import com.fashionshop.catalog.application.port.driven.CategoryRepositoryPort;
 import com.fashionshop.catalog.application.port.driven.ImageStoragePort;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.Category;
 import com.fashionshop.catalog.domain.model.Gender;
 import com.fashionshop.catalog.domain.model.Product;
@@ -62,7 +61,7 @@ class ProductEditor {
 
     Product load(UUID productId) {
         var id = new ProductId(productId);
-        return products.findById(id).orElseThrow(() -> CatalogItemNotFoundException.product(id));
+        return products.findById(id).orElseThrow(() -> CatalogException.productNotFound(id));
     }
 
     ProductView view(Product product) {
@@ -77,7 +76,7 @@ class ProductEditor {
         var path = new CategoryPath(input.category());
         Category category = categories
                 .findByPath(path)
-                .orElseThrow(() -> new CatalogRuleViolationException(
+                .orElseThrow(() -> new CatalogException(
                         CatalogErrorCode.CATEGORY_NOT_FOUND,
                         "Không có danh mục " + path + ".",
                         Map.of("category", path.value())));
@@ -99,7 +98,7 @@ class ProductEditor {
     /** A colourway named in the URL. A code that cannot exist is simply not found, like an unknown one. */
     static VariantCode existingVariant(String code) {
         if (code.length() > VariantCode.MAX_LENGTH || !code.matches(VariantCode.PATTERN)) {
-            throw CatalogItemNotFoundException.variant(code);
+            throw CatalogException.variantNotFound(code);
         }
         return new VariantCode(code);
     }

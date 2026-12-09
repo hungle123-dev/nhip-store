@@ -18,7 +18,7 @@ import static org.mockito.Mockito.never;
 import com.fashionshop.catalog.application.dto.AddImageCommand;
 import com.fashionshop.catalog.domain.TestImages;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.catalog.domain.valueobject.ImageType;
 import com.fashionshop.shared.domain.StaleVersionException;
@@ -60,7 +60,7 @@ class AddImageServiceTest {
 
         assertThatThrownBy(() -> service.execute(command(product, null, new BytesImageFileInput(TestImages.html()))))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.UNSUPPORTED_IMAGE));
         then(ports.images).should(never()).store(any(), any(), any());
         then(ports.products).should(never()).save(any());
@@ -76,7 +76,7 @@ class AddImageServiceTest {
 
         assertThatThrownBy(() -> service.execute(command(product, null, new BytesImageFileInput(TestImages.png()))))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.TOO_MANY_IMAGES));
         then(ports.images).should(never()).store(any(), any(), any());
     }

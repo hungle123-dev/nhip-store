@@ -1,9 +1,7 @@
 package com.fashionshop.catalog.domain.model;
 
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.CatalogPolicy;
 import com.fashionshop.catalog.domain.valueobject.CategoryId;
 import com.fashionshop.catalog.domain.valueobject.ImageId;
@@ -98,7 +96,7 @@ public final class Product {
     public void updateDetails(ProductDetails details, CatalogPolicy policy, Instant now) {
         checkQuantityLimit(details.maxQuantityPerOrder(), policy);
         if (status != ProductStatus.DRAFT && !this.details.slug().equals(details.slug())) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.SLUG_LOCKED,
                     "Chỉ đổi được đường dẫn khi sản phẩm còn là nháp, để link đã chia sẻ không bị hỏng.",
                     Map.of("slug", this.details.slug().value()));
@@ -108,7 +106,7 @@ public final class Product {
 
     public Variant addVariant(VariantId variantId, NewVariant spec, Instant now) {
         if (variants.stream().anyMatch(v -> v.code().equals(spec.code()))) {
-            throw IdentifierTakenException.variantCode(spec.code());
+            throw CatalogException.variantCodeTaken(spec.code());
         }
         ensureColorIsFree(spec.colorName(), null);
         var variant = Variant.create(variantId, spec, variants.size(), now);
@@ -133,7 +131,7 @@ public final class Product {
     public Sku addSku(VariantCode code, SkuId skuId, SkuSpec spec, Instant now) {
         var gtin = spec.gtin();
         if (gtin != null && variants.stream().anyMatch(v -> v.hasGtin(gtin))) {
-            throw IdentifierTakenException.gtin(gtin);
+            throw CatalogException.gtinTaken(gtin);
         }
         var sku = variant(code).addSku(skuId, spec, now);
         touch(now);
@@ -182,7 +180,7 @@ public final class Product {
      */
     public void removeSku(VariantCode code, String skuCode, Instant now) {
         if (status != ProductStatus.DRAFT) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.SKU_NOT_REMOVABLE,
                     "Chỉ xóa được size khi sản phẩm còn là nháp.",
                     Map.of("sku", skuCode, "status", status.name()));
@@ -287,7 +285,7 @@ public final class Product {
         return variants.stream()
                 .filter(v -> v.code().equals(code))
                 .findFirst()
-                .orElseThrow(() -> CatalogItemNotFoundException.variant(code));
+                .orElseThrow(() -> CatalogException.variantNotFound(code));
     }
 
     private void apply(ProductDetails newDetails, Instant now) {
@@ -322,7 +320,7 @@ public final class Product {
             }
         }
         if (!productGaps.isEmpty() || !variantGaps.isEmpty()) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.NOT_PUBLISHABLE,
                     "Sản phẩm chưa đủ điều kiện đăng bán.",
                     Map.of(
@@ -341,14 +339,14 @@ public final class Product {
 
     private void ensureColorIsFree(String colorName, @Nullable Variant except) {
         if (variants.stream().anyMatch(v -> v != except && v.hasColorName(colorName))) {
-            throw new IdentifierTakenException(
+            throw CatalogException.taken(
                     CatalogErrorCode.DUPLICATE_COLOR, "Sản phẩm đã có phối màu " + colorName + ".", colorName);
         }
     }
 
     private static void checkQuantityLimit(int maxQuantityPerOrder, CatalogPolicy policy) {
         if (maxQuantityPerOrder < 1 || maxQuantityPerOrder > policy.maxQuantityPerOrder()) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.QUANTITY_LIMIT_OUT_OF_RANGE,
                     "Số lượng tối đa mỗi lần mua phải từ 1 đến " + policy.maxQuantityPerOrder() + ".",
                     Map.of("max", policy.maxQuantityPerOrder(), "value", maxQuantityPerOrder));

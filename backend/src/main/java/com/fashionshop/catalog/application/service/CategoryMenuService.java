@@ -4,7 +4,7 @@ import com.fashionshop.catalog.application.dto.CategoryNodeView;
 import com.fashionshop.catalog.application.port.driven.CategoryMenuPort;
 import com.fashionshop.catalog.application.port.driven.CategoryMenuPort.CategoryRow;
 import com.fashionshop.catalog.application.port.driving.CategoryMenuUseCase;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.Gender;
 import com.fashionshop.shared.security.Permissions;
 import java.util.Collection;
@@ -52,7 +52,7 @@ class CategoryMenuService implements CategoryMenuUseCase {
                 .flatMap(group -> Stream.concat(Stream.of(group), group.children().stream()))
                 .filter(node -> node.path().equals(path))
                 .findFirst()
-                .orElseThrow(() -> CatalogItemNotFoundException.category(path));
+                .orElseThrow(() -> CatalogException.categoryPathNotFound(path));
     }
 
     private static CategoryNodeView group(CategoryRow group, List<CategoryRow> types) {

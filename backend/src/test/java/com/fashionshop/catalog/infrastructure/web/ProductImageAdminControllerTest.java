@@ -15,7 +15,7 @@ import com.fashionshop.catalog.application.port.driving.RemoveImageUseCase;
 import com.fashionshop.catalog.application.port.driving.ReorderImagesUseCase;
 import com.fashionshop.catalog.domain.TestImages;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.shared.security.SecurityConfigTestAccess;
 import java.time.Instant;
 import java.util.List;
@@ -112,7 +112,7 @@ class ProductImageAdminControllerTest {
     @Test
     void IMG03_contentThatIsNotAnImageIs415WithItsCode() {
         given(addImage.execute(any()))
-                .willThrow(new CatalogRuleViolationException(CatalogErrorCode.UNSUPPORTED_IMAGE, "no", Map.of()));
+                .willThrow(new CatalogException(CatalogErrorCode.UNSUPPORTED_IMAGE, "no", Map.of()));
 
         var result = mvc.post()
                 .uri(IMAGES)
@@ -145,7 +145,7 @@ class ProductImageAdminControllerTest {
     @Test
     void IMG06_anOrderThatIsNotAPermutationIs422WithItsCode() {
         given(reorderImages.execute(any()))
-                .willThrow(new CatalogRuleViolationException(CatalogErrorCode.INVALID_IMAGE_ORDER, "no", Map.of()));
+                .willThrow(new CatalogException(CatalogErrorCode.INVALID_IMAGE_ORDER, "no", Map.of()));
 
         var result = mvc.put()
                 .uri(IMAGES + "/order")
@@ -200,7 +200,7 @@ class ProductImageAdminControllerTest {
     @Test
     void IMG08_removingBelowTheMinimumIs422WithItsCode() {
         given(removeImage.execute(any()))
-                .willThrow(new CatalogRuleViolationException(CatalogErrorCode.NOT_ENOUGH_IMAGES, "no", Map.of()));
+                .willThrow(new CatalogException(CatalogErrorCode.NOT_ENOUGH_IMAGES, "no", Map.of()));
 
         var result = mvc.delete()
                 .uri(IMAGES + "/" + UUID.randomUUID())

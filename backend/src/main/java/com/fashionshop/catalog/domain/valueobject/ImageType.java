@@ -1,7 +1,7 @@
 package com.fashionshop.catalog.domain.valueobject;
 
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import java.util.Arrays;
 import java.util.Map;
 
@@ -47,7 +47,7 @@ public enum ImageType {
         if (startsWith(header, 0, RIFF) && startsWith(header, 8, WEBP_MARK)) {
             return WEBP;
         }
-        throw new CatalogRuleViolationException(
+        throw new CatalogException(
                 CatalogErrorCode.UNSUPPORTED_IMAGE,
                 "Chỉ nhận ảnh JPEG, PNG hoặc WebP.",
                 Map.of(

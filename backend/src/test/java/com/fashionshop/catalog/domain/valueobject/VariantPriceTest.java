@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.shared.domain.Money;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -72,7 +72,7 @@ class VariantPriceTest {
     void BR02_salePriceMustBePositiveAndBelowListPrice(long sale) {
         assertThatThrownBy(() -> new VariantPrice(LIST, Money.of(sale), null, null))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_PRICE));
     }
 
@@ -80,7 +80,7 @@ class VariantPriceTest {
     void listPriceMustBePositive() {
         assertThatThrownBy(() -> VariantPrice.listOnly(Money.ZERO))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_PRICE));
     }
 
@@ -88,17 +88,19 @@ class VariantPriceTest {
     void BR02_windowMustEndAfterItStarts() {
         assertThatThrownBy(() -> new VariantPrice(LIST, SALE, END, START))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_SALE_WINDOW));
         assertThatThrownBy(() -> new VariantPrice(LIST, SALE, START, START))
-                .isInstanceOf(CatalogRuleViolationException.class);
+                .isInstanceOfSatisfying(
+                        CatalogException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_SALE_WINDOW));
     }
 
     @Test
     void windowWithoutSalePriceIsRejected() {
         assertThatThrownBy(() -> new VariantPrice(LIST, null, START, END))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_SALE_WINDOW));
     }
 }

@@ -10,8 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fashionshop.catalog.domain.CatalogFixtures;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.ImageId;
 import com.fashionshop.catalog.domain.valueobject.ImageType;
 import com.fashionshop.catalog.domain.valueobject.NewImage;
@@ -51,7 +50,7 @@ class ProductImageRulesTest {
 
         assertThatThrownBy(() -> product.addImage(WHITE, image(null), POLICY, NOW))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.TOO_MANY_IMAGES));
         assertThat(product.variant(WHITE).images()).hasSize(8);
     }
@@ -88,7 +87,9 @@ class ProductImageRulesTest {
         var product = withWhite("Giày chạy bộ Nhịp Run");
 
         assertThatThrownBy(() -> product.addImage(new VariantCode("RN1024-BLK"), image(null), POLICY, NOW))
-                .isInstanceOf(CatalogItemNotFoundException.class);
+                .isInstanceOfSatisfying(
+                        CatalogException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.VARIANT_NOT_FOUND));
     }
 
     @Test
@@ -158,7 +159,7 @@ class ProductImageRulesTest {
         var images = product.variant(WHITE).images();
 
         assertThatThrownBy(() -> product.removeImage(WHITE, images.getFirst().id(), POLICY, LATER))
-                .isInstanceOfSatisfying(CatalogRuleViolationException.class, e -> {
+                .isInstanceOfSatisfying(CatalogException.class, e -> {
                     assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.NOT_ENOUGH_IMAGES);
                     assertThat(e.arguments()).containsEntry("min", 3).containsEntry("current", 3);
                 });
@@ -204,7 +205,7 @@ class ProductImageRulesTest {
 
         assertThatThrownBy(() -> product.removeImage(WHITE, new ImageId(UUID.randomUUID()), POLICY, LATER))
                 .isInstanceOfSatisfying(
-                        CatalogItemNotFoundException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.IMAGE_NOT_FOUND));
     }
 
@@ -223,7 +224,7 @@ class ProductImageRulesTest {
 
     private static void assertInvalidOrder(Product product, List<ImageId> order, String detail, ImageId named) {
         assertThatThrownBy(() -> product.reorderImages(WHITE, order, NOW.plus(Duration.ofMinutes(5))))
-                .isInstanceOfSatisfying(CatalogRuleViolationException.class, e -> {
+                .isInstanceOfSatisfying(CatalogException.class, e -> {
                     assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_IMAGE_ORDER);
                     assertThat(e.arguments())
                             .containsEntry(detail, List.of(named.value().toString()));

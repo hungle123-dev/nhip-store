@@ -10,7 +10,7 @@ import static org.mockito.Mockito.never;
 
 import com.fashionshop.catalog.application.dto.UpdateProductDetailsCommand;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.Slug;
 import com.fashionshop.shared.domain.StaleVersionException;
 import org.junit.jupiter.api.Test;
@@ -39,8 +39,7 @@ class UpdateProductDetailsServiceTest {
         assertThatThrownBy(() -> service.execute(
                         new UpdateProductDetailsCommand(product.id().value(), 0, Ports.details("nhip-trail"))))
                 .isInstanceOfSatisfying(
-                        IdentifierTakenException.class,
-                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.SLUG_TAKEN));
+                        CatalogException.class, e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.SLUG_TAKEN));
         then(ports.products).should(never()).save(any());
     }
 

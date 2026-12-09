@@ -2,7 +2,7 @@ package com.fashionshop.catalog.infrastructure.persistence;
 
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.catalog.domain.valueobject.Slug;
@@ -23,12 +23,16 @@ class ProductPersistenceAdapter implements ProductRepositoryPort {
     private static final Logger log = LoggerFactory.getLogger(ProductPersistenceAdapter.class);
 
     /** Unique constraints that mean "already used" rather than a bug, and what to tell the admin. */
-    private static final Map<String, Taken> TAKEN = Map.of(
+    static final Map<String, Taken> TAKEN = Map.of(
             "ux_products_slug", new Taken(CatalogErrorCode.SLUG_TAKEN, "Đường dẫn đã được dùng."),
             "ux_product_variants_code", new Taken(CatalogErrorCode.VARIANT_CODE_TAKEN, "Mã phối màu đã được dùng."),
             "ux_product_variants_product_color",
                     new Taken(CatalogErrorCode.DUPLICATE_COLOR, "Sản phẩm đã có phối màu này."),
             "ux_skus_variant_size", new Taken(CatalogErrorCode.DUPLICATE_SIZE, "Phối màu đã có size này."),
+            // The SKU code is the colourway code plus the size, and sizes have no '-', so two equal codes are the
+            // same size of the same colourway. PostgreSQL checks this constraint first, so a race on one size
+            // ends here, not at ux_skus_variant_size.
+            "ux_skus_code", new Taken(CatalogErrorCode.DUPLICATE_SIZE, "Phối màu đã có size này."),
             "ux_skus_gtin", new Taken(CatalogErrorCode.GTIN_TAKEN, "Mã vạch đã được dùng."));
 
     private final ProductJpaRepository jpa;
@@ -90,7 +94,7 @@ class ProductPersistenceAdapter implements ProductRepositoryPort {
             var taken = TAKEN.get(violation.getConstraintName());
             if (taken != null) {
                 log.warn("Unique constraint caught a concurrent write constraint={}", violation.getConstraintName());
-                return new IdentifierTakenException(taken.error(), taken.message());
+                return CatalogException.taken(taken.error(), taken.message());
             }
         }
         return e;

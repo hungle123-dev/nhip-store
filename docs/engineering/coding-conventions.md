@@ -81,7 +81,7 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
 | Port ra tới hệ thống ngoài / adapter | `<X>Port` / `<Công nghệ><X>Adapter` | `ImageStoragePort` / `S3ImageStorageAdapter` |
 | Lưu trữ | `<X>JpaEntity`, `<X>JpaRepository`, `<X>Mapper` | `OrderJpaEntity`, `OrderJpaRepository`, `OrderMapper` |
 | Mã lỗi của module | `<Module>ErrorCode` (enum implements `ErrorCode`) | `CatalogErrorCode` |
-| Exception của module | **Một** class `<Module>Exception extends DomainException`, mỗi lỗi một factory method đặt tên theo điều sai (mục 2.6) | `InventoryException.belowReserved(sku, change)` |
+| Exception của module | **Một** class `<Module>Exception extends DomainException`. Lỗi ném ở nhiều chỗ có factory method đặt tên theo điều sai; lỗi chỉ ném ở một chỗ thì dựng bằng constructor ngay tại đó (mục 2.6) | `CatalogException.slugTaken(slug)`, `InventoryException.belowReserved(sku, change)` |
 | ID có kiểu | `<Entity>Id` (record bọc UUID) | `OrderId`, `SkuId` |
 | Boolean | `is/has/can…` | `isPrepaid()`, `canBeCancelled()` |
 | Hằng số cấu hình | Không hard-code; dùng `@ConfigurationProperties` | `OrderingProperties.reservationTtl()` |
@@ -118,7 +118,7 @@ Thêm khái niệm mới thì **thêm vào bảng này trước**, sau đó mớ
 
 ### 2.6. Lỗi
 - **Hai loại lỗi** (bài G1.08 mục 6.1): input hợp lệ về định dạng nhưng phạm luật nghiệp vụ thì ném `DomainException` (ra 4xx); điều đáng lẽ không thể xảy ra, vì tầng web đã kiểm, thì ném `IllegalArgumentException` (ra 500, là bug).
-- **Mỗi module một exception:** `<Module>Exception extends DomainException`, tạo qua factory method theo từng lỗi (`CatalogException.slugTaken(slug)`), mang một `<Module>ErrorCode`. Mã HTTP do `ErrorCode.category()` quyết định, không do class, nên tách thêm class không cho thêm thông tin. Lỗi dùng chung nhiều module ở `shared.domain` (`StaleVersionException`, `IdempotencyKeyReusedException`).
+- **Mỗi module một exception:** `<Module>Exception extends DomainException`, mang một `<Module>ErrorCode`. Lỗi ném ở nhiều chỗ có factory method (`CatalogException.slugTaken(slug)`), để câu thông báo và tham số giống nhau ở mọi nơi. Mã HTTP do `ErrorCode.category()` quyết định, không do class, nên tách thêm class không cho thêm thông tin. Lỗi dùng chung nhiều module ở `shared.domain` (`StaleVersionException`, `IdempotencyKeyReusedException`).
 - Test kiểm **mã lỗi** (`CatalogErrorCode.SLUG_TAKEN`), không chỉ kiểm class exception.
 - `detail` là câu tiếng Việt cho người dùng, hiện viết ngay ở factory method của exception. Chuyển sang file message theo mã lỗi (i18n) là việc để sau, khi có ngôn ngữ thứ hai.
 - **Một** `GlobalExceptionHandler` duy nhất chuyển exception thành Problem Details (mục 3.4). Controller không tự `try/catch` để trả lỗi.
