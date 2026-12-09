@@ -3,7 +3,7 @@
  *
  * <p>Owns the {@code inventory} schema. Knows a size only by {@code SkuId}, and asks the catalog whether a size
  * exists through {@link com.fashionshop.catalog.CatalogApi} (ADR-0013). Stock changes are single conditional
- * SQL updates, never read-then-write, so concurrent changes are never lost (lesson G4.07 4).
+ * SQL updates, never read-then-write, so concurrent changes are never lost.
  */
 @ApplicationModule(displayName = "Inventory")
 @NullMarked

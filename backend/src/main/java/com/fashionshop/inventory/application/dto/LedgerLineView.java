@@ -14,7 +14,7 @@ public record LedgerLineView(
         String actor,
         Instant at) {
 
-    public LedgerPosition position() {
-        return new LedgerPosition(at, id);
+    public LedgerCursor position() {
+        return new LedgerCursor(at, id);
     }
 }

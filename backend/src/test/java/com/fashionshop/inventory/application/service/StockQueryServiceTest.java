@@ -12,8 +12,8 @@ import static org.mockito.Mockito.never;
 
 import com.fashionshop.catalog.CatalogApi;
 import com.fashionshop.catalog.SkuLabel;
+import com.fashionshop.inventory.application.dto.LedgerCursor;
 import com.fashionshop.inventory.application.dto.LedgerLineView;
-import com.fashionshop.inventory.application.dto.LedgerPosition;
 import com.fashionshop.inventory.application.dto.LedgerQuery;
 import com.fashionshop.inventory.application.dto.LowStockQuery;
 import com.fashionshop.inventory.application.port.driven.StockReadPort;
@@ -89,7 +89,7 @@ class StockQueryServiceTest {
     @Test
     void INV09_theLastPageHasNoNext() {
         given(catalog.findByCode(CODE)).willReturn(Optional.of(SKU));
-        var after = new LedgerPosition(Instant.parse("2026-12-07T03:00:00Z"), UUID.randomUUID());
+        var after = new LedgerCursor(Instant.parse("2026-12-07T03:00:00Z"), UUID.randomUUID());
         given(stock.ledger(SKU, after, 3)).willReturn(lines(2));
 
         var page = service.listMovements(new LedgerQuery(CODE, after, 2));

@@ -1,7 +1,7 @@
 package com.fashionshop.inventory.infrastructure.persistence;
 
+import com.fashionshop.inventory.application.dto.LedgerCursor;
 import com.fashionshop.inventory.application.dto.LedgerLineView;
-import com.fashionshop.inventory.application.dto.LedgerPosition;
 import com.fashionshop.inventory.application.port.driven.StockReadPort;
 import com.fashionshop.inventory.domain.valueobject.StockLevel;
 import com.fashionshop.shared.application.Page;
@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The ledger is read with a keyset, not an offset: lines keep arriving at the top while someone pages down,
- * and an offset would then show a line twice (lesson G4.01 8.2). {@code ix_stock_movements_sku_occurred} is in
+ * and an offset would then show a line twice. {@code ix_stock_movements_sku_occurred} is in
  * the same order as the query.
  */
 @Component
@@ -66,7 +66,7 @@ class StockReadQueries implements StockReadPort {
     }
 
     @Override
-    public List<LedgerLineView> ledger(SkuId sku, @Nullable LedgerPosition after, int limit) {
+    public List<LedgerLineView> ledger(SkuId sku, @Nullable LedgerCursor after, int limit) {
         if (after == null) {
             return jdbc.sql(LINE + NEWEST_FIRST)
                     .param("sku", sku.value())

@@ -6,9 +6,9 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.fashionshop.inventory.application.dto.LedgerCursor;
 import com.fashionshop.inventory.application.dto.LedgerLineView;
-import com.fashionshop.inventory.application.dto.LedgerPage;
-import com.fashionshop.inventory.application.dto.LedgerPosition;
+import com.fashionshop.inventory.application.dto.LedgerPageView;
 import com.fashionshop.inventory.application.dto.LedgerQuery;
 import com.fashionshop.inventory.application.dto.StockLevelView;
 import com.fashionshop.inventory.application.port.driving.StockQueryUseCase;
@@ -58,9 +58,9 @@ class StockQueryControllerTest {
     void INV09_theNextCursorLeadsToThePageAfterIt() throws Exception {
         var last = LINE.position();
         given(stockQuery.listMovements(new LedgerQuery("RN1024-WHT-42", null, 1)))
-                .willReturn(new LedgerPage(List.of(LINE), last));
+                .willReturn(new LedgerPageView(List.of(LINE), last));
         given(stockQuery.listMovements(new LedgerQuery("RN1024-WHT-42", last, 1)))
-                .willReturn(new LedgerPage(List.of(), null));
+                .willReturn(new LedgerPageView(List.of(), null));
 
         var first = mvc.get().uri(STOCK + "/movements?limit=1").exchange();
         String cursor = JsonPath.read(first.getResponse().getContentAsString(), "$.nextCursor");
@@ -94,7 +94,7 @@ class StockQueryControllerTest {
 
     @Test
     void INV09_withoutALimitAsksForTheDefault() {
-        given(stockQuery.listMovements(any())).willReturn(new LedgerPage(List.of(), null));
+        given(stockQuery.listMovements(any())).willReturn(new LedgerPageView(List.of(), null));
 
         mvc.get().uri(STOCK + "/movements").exchange();
 
@@ -103,8 +103,8 @@ class StockQueryControllerTest {
 
     @Test
     void INV09_theCursorIsOpaqueButRoundTrips() {
-        var position = new LedgerPosition(Instant.parse("2026-12-07T03:00:00.123456Z"), UUID.randomUUID());
+        var position = new LedgerCursor(Instant.parse("2026-12-07T03:00:00.123456Z"), UUID.randomUUID());
 
-        assertThat(LedgerCursor.decode(LedgerCursor.encode(position))).isEqualTo(position);
+        assertThat(LedgerCursorParam.decode(LedgerCursorParam.encode(position))).isEqualTo(position);
     }
 }

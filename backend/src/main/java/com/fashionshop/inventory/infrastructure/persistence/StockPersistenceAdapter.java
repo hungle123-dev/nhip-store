@@ -11,14 +11,14 @@ import org.springframework.stereotype.Component;
 
 /**
  * Plain SQL rather than JPA: the whole point is a single conditional UPDATE, which an entity load-and-save
- * cannot express (lesson G4.07 4). Runs in the use case's transaction.
+ * cannot express. Runs in the use case's transaction.
  */
 @Component
-class StockJdbcAdapter implements StockRepositoryPort {
+class StockPersistenceAdapter implements StockRepositoryPort {
 
     private final JdbcClient jdbc;
 
-    StockJdbcAdapter(JdbcClient jdbc) {
+    StockPersistenceAdapter(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
@@ -33,7 +33,7 @@ class StockJdbcAdapter implements StockRepositoryPort {
                 .param(sku)
                 .update();
         // Check and write in one statement, under the row lock: a second change waits for the first to commit
-        // and then adds to the new total (INV-06). No row back means INV-04 refused it (lesson G4.07 4.4).
+        // and then adds to the new total (INV-06). No row back means INV-04 refused it.
         var level = jdbc.sql("UPDATE inventory.stock_items SET on_hand = on_hand + :delta"
                         + " WHERE sku_id = :sku AND on_hand + :delta >= reserved"
                         + " RETURNING on_hand, reserved")
