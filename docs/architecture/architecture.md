@@ -261,7 +261,7 @@ erDiagram
 
 Quy ước:
 - Quan hệ **giữa hai module** trong ERD (ví dụ `SKU`–`STOCK_ITEM`, `ORDERS`–`PAYMENT`) chỉ là quan hệ logic: lưu ID hoặc mã, **không có foreign key** (ADR-0001).
-- Idempotency key không nằm trong bảng `orders` mà ở bảng hạ tầng `platform.idempotency_keys` (`scope`, `key`, `request_hash`, `response`, `created_at`, xóa sau ⚙24 giờ), dùng chung cho mọi endpoint cần idempotent. Use case ghi nhận key qua port `shared.application.IdempotencyStore`, trong cùng transaction với việc nghiệp vụ (ADR-0014).
+- Idempotency key không nằm trong bảng `orders` mà ở bảng hạ tầng `platform.idempotency_keys` (`scope`, `key`, `request_hash`, `response`, `created_at`, xóa sau ⚙24 giờ), dùng chung cho mọi endpoint cần idempotent. Use case ghi nhận key qua port `shared.application.IdempotencyPort`, trong cùng transaction với việc nghiệp vụ (ADR-0014).
 - ERD dùng tên **khái niệm** (số ít). Tên bảng thật là **số nhiều, nằm trong schema của module** (`ordering.orders`, `inventory.stock_items`), theo [coding-conventions mục 4](../engineering/coding-conventions.md#4-database-postgresql).
 - Tiền lưu `bigint` theo đồng (VND không có số lẻ), trong code bọc bằng value object `Money`. **Không dùng `double`**.
 - `ORDER_LINE` và địa chỉ giao hàng là **snapshot**: giá hay tên sản phẩm đổi sau này thì đơn cũ không bị đổi theo.

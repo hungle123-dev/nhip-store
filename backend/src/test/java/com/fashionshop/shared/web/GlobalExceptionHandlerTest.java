@@ -64,6 +64,9 @@ class GlobalExceptionHandlerTest {
 
         assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("FORBIDDEN");
+        // A refusal by URL rule and one by @PreAuthorize must look the same to the client.
+        assertThat(result).bodyJson().extractingPath("$.type").isEqualTo("https://nhip.example/problems/forbidden");
+        assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo(Problems.FORBIDDEN_DETAIL);
     }
 
     @Test

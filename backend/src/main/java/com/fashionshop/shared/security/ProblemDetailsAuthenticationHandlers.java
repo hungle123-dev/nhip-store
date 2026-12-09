@@ -1,8 +1,8 @@
 package com.fashionshop.shared.security;
 
+import com.fashionshop.shared.web.Problems;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.net.URI;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -15,8 +15,6 @@ import tools.jackson.databind.json.JsonMapper;
  * The security filter chain runs before Spring MVC, so the global exception handler never sees these.
  */
 final class ProblemDetailsAuthenticationHandlers {
-
-    private static final String PROBLEM_BASE_URI = "https://nhip.example/problems/";
 
     private final JsonMapper json;
 
@@ -31,13 +29,12 @@ final class ProblemDetailsAuthenticationHandlers {
 
     AccessDeniedHandler forbidden() {
         return (request, response, ex) ->
-                write(response, HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.");
+                write(response, HttpStatus.FORBIDDEN, Problems.FORBIDDEN, Problems.FORBIDDEN_DETAIL);
     }
 
     private void write(HttpServletResponse response, HttpStatus status, String code, String detail) throws IOException {
         var problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setType(URI.create(PROBLEM_BASE_URI + code.toLowerCase(java.util.Locale.ROOT)));
-        problem.setProperty("code", code);
+        Problems.decorate(problem, code);
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");

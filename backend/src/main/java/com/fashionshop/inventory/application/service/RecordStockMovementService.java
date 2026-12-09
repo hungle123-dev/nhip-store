@@ -9,7 +9,7 @@ import com.fashionshop.inventory.domain.exception.InventoryException;
 import com.fashionshop.inventory.domain.model.MovementReason;
 import com.fashionshop.inventory.domain.model.StockMovement;
 import com.fashionshop.inventory.domain.valueobject.StockChange;
-import com.fashionshop.shared.application.IdempotencyStore;
+import com.fashionshop.shared.application.IdempotencyPort;
 import com.fashionshop.shared.application.IdempotentRequest;
 import com.fashionshop.shared.domain.UuidV7;
 import com.fashionshop.shared.security.Permissions;
@@ -35,11 +35,11 @@ class RecordStockMovementService implements RecordStockMovementUseCase {
 
     private final CatalogApi catalog;
     private final StockRepositoryPort stock;
-    private final IdempotencyStore idempotency;
+    private final IdempotencyPort idempotency;
     private final Clock clock;
 
     RecordStockMovementService(
-            CatalogApi catalog, StockRepositoryPort stock, IdempotencyStore idempotency, Clock clock) {
+            CatalogApi catalog, StockRepositoryPort stock, IdempotencyPort idempotency, Clock clock) {
         this.catalog = catalog;
         this.stock = stock;
         this.idempotency = idempotency;

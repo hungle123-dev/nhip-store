@@ -3,7 +3,7 @@ package com.fashionshop.shared.web;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Optimistic locking over HTTP (lesson G4.01 10, G4.07 5.6): the entity version travels as a strong
+ * Optimistic locking over HTTP: the entity version travels as a strong
  * ETag {@code "7"}; edits send it back in {@code If-Match}. A missing header is 428, a stale one 412.
  */
 public final class ETags {

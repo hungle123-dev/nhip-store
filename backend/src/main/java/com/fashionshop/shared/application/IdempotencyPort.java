@@ -8,7 +8,7 @@ import java.util.function.Supplier;
  * transaction: the key is kept only if the work it guards is kept, so a crash or a rejected request leaves no
  * half-claimed key behind, and a retry of a failed request simply runs again.
  */
-public interface IdempotencyStore {
+public interface IdempotencyPort {
 
     /**
      * Claims the key. Empty: this is the first time, do the work and then {@link #complete}. Present: the

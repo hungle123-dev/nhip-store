@@ -2,7 +2,7 @@ package com.fashionshop.shared.security;
 
 /**
  * The role → permission table (BR-54), as {@code @PreAuthorize} expressions. Use cases name the permission
- * they need, never a role, so giving a role more or less power changes this file only (lesson G8.03 4.1).
+ * they need, never a role, so giving a role more or less power changes this file only.
  *
  * <pre>
  * permission       ADMIN  STAFF  CUSTOMER

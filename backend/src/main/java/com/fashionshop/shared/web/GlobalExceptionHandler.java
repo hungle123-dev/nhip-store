@@ -3,13 +3,10 @@ package com.fashionshop.shared.web;
 import com.fashionshop.shared.domain.DomainException;
 import com.fashionshop.shared.domain.ErrorCategory;
 import com.fashionshop.shared.domain.SharedError;
-import java.net.URI;
 import java.util.List;
-import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -36,8 +33,6 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-    static final String PROBLEM_BASE_URI = "https://nhip.example/problems/";
-
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     /**
@@ -57,7 +52,7 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    /** The only place that turns a business error category into HTTP (lesson G4.01 5.2, 5.3). */
+    /** The only place that turns a business error category into HTTP. */
     static HttpStatus statusOf(ErrorCategory category) {
         return switch (category) {
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
@@ -119,8 +114,8 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ProblemDetail handleAccessDenied(AccessDeniedException ex) {
         log.warn("Access denied by method security: {}", ex.getMessage());
-        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Bạn không có quyền làm việc này.");
-        decorate(problem, "FORBIDDEN");
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, Problems.FORBIDDEN_DETAIL);
+        decorate(problem, Problems.FORBIDDEN);
         return problem;
     }
 
@@ -210,13 +205,7 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private static void decorate(ProblemDetail problem, String code) {
-        problem.setType(
-                URI.create(PROBLEM_BASE_URI + code.toLowerCase(Locale.ROOT).replace('_', '-')));
-        problem.setProperty("code", code);
-        var traceId = MDC.get("traceId");
-        if (traceId != null) {
-            problem.setProperty("traceId", traceId);
-        }
+        Problems.decorate(problem, code);
     }
 
     record FieldViolation(String field, String message) {}

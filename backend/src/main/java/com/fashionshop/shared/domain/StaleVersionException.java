@@ -4,7 +4,7 @@ import java.util.Map;
 
 /**
  * The caller based its change on version {@code expected}, but the data is now at {@code actual}.
- * Never retried automatically: a person must look at the new data first (lesson G4.07, 5.4).
+ * Never retried automatically: a person must look at the new data first.
  */
 public class StaleVersionException extends DomainException {
 

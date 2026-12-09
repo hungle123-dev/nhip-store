@@ -1,6 +1,6 @@
 package com.fashionshop.shared.persistence;
 
-import com.fashionshop.shared.application.IdempotencyStore;
+import com.fashionshop.shared.application.IdempotencyPort;
 import com.fashionshop.shared.application.IdempotentRequest;
 import com.fashionshop.shared.domain.IdempotencyKeyReusedException;
 import java.time.Clock;
@@ -14,16 +14,16 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@code platform.idempotency_keys} in plain SQL: claiming needs {@code INSERT ... ON CONFLICT DO NOTHING},
- * one atomic statement, where a JPA save would check and then insert (lesson G4.12 6.3).
+ * one atomic statement, where a JPA save would check and then insert.
  */
 @Component
-class JdbcIdempotencyStore implements IdempotencyStore {
+class IdempotencyPersistenceAdapter implements IdempotencyPort {
 
     private final JdbcClient jdbc;
     private final JsonMapper json;
     private final Clock clock;
 
-    JdbcIdempotencyStore(JdbcClient jdbc, JsonMapper json, Clock clock) {
+    IdempotencyPersistenceAdapter(JdbcClient jdbc, JsonMapper json, Clock clock) {
         this.jdbc = jdbc;
         this.json = json;
         this.clock = clock;

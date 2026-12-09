@@ -2,6 +2,7 @@ package com.fashionshop.shared.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fashionshop.shared.web.Problems;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -65,6 +66,9 @@ class SecurityConfigTest {
 
         assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("FORBIDDEN");
+        // A refusal by URL rule and one by @PreAuthorize must look the same to the client.
+        assertThat(result).bodyJson().extractingPath("$.type").isEqualTo("https://nhip.example/problems/forbidden");
+        assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo(Problems.FORBIDDEN_DETAIL);
     }
 
     @Test

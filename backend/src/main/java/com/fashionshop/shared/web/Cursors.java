@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Opaque cursors for keyset paging (lesson G4.01 8.3): the client sends back what it got and never builds one.
+ * Opaque cursors for keyset paging: the client sends back what it got and never builds one.
  * A cursor is the position of the last row shown, its values joined and then Base64url-encoded, so the server
  * may change what goes in without breaking clients.
  */
