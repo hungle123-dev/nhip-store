@@ -96,7 +96,10 @@ class RecordStockMovementServiceTest {
     void INV03_aBrokenRuleNeverReachesStorage() {
         given(catalog.findByCode("RN1024-WHT-42")).willReturn(Optional.of(SKU));
 
-        assertThatThrownBy(() -> service.execute(command(-1, "OTHER", null))).isInstanceOf(InventoryException.class);
+        assertThatThrownBy(() -> service.execute(command(-1, "OTHER", null)))
+                .isInstanceOfSatisfying(
+                        InventoryException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(InventoryErrorCode.NOTE_REQUIRED));
         then(stock).should(never()).apply(any());
     }
 

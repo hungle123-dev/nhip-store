@@ -100,7 +100,7 @@ Những bài không gắn với một mốc mà dùng suốt dự án: G1.06–G
 | Spring Boot: proxy `@Transactional`, `@RestControllerAdvice`, cấu hình có kiểu, actuator | G4.03 §4, §8, §9, §11 | `InventoryProperties` (`@Validated`), `CatalogProperties` | GEN-01 |
 | SQL: `EXISTS`, JOIN, tránh N+1 | G4.04 §4, §5.3, §10.2 | `CategoryMenuQueries`, `SkuLabelQueries.describe` | NAV-02, INV-10 |
 | Index: B-tree nhiều cột, index biểu thức, đọc `EXPLAIN` trong test | G4.05 §5, §7.3, §9 | `ix_stock_items_available`, `StockQueryPlansIT` | CAT-24, INV-09, INV-10 |
-| Transaction, UPDATE có điều kiện, khóa theo dòng | G4.06 §7; G4.07 §4 | `StockJdbcAdapter`, 50 lần đổi tồn cùng lúc | INV-01, INV-04 → INV-06 |
+| Transaction, UPDATE có điều kiện, khóa theo dòng | G4.06 §7; G4.07 §4 | `StockPersistenceAdapter`, 50 lần đổi tồn cùng lúc | INV-01, INV-04 → INV-06 |
 | Migration chỉ tiến, constraint có tên, dữ liệu tham chiếu | G4.08 §4, §9 | `db/migration/V…`, `SchemaConventionsIT` | GEN-08 |
 | Cache: chỗ nào không được cache | G4.10 §5 | `Cache-Control: no-store` (tình trạng size), `max-age=60` (menu) | INV-12, NAV-02 |
 | Idempotency key trong cùng transaction | G4.12 §3, §6 | `IdempotencyPort`, `platform.idempotency_keys` | INV-07, [ADR-0014](../adr/0014-idempotency-key-claimed-in-the-business-transaction.md) |

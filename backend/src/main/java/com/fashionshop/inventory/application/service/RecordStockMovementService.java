@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * INV-01 → INV-05, INV-08. Unlike a product edit there is no load-change-save of an aggregate: the rule "never
  * below what is reserved" can only be checked safely by the database, in the same statement that writes
- * (lesson G4.07 4, ADR-0013). The size in the URL is checked first (404), then the change itself (422).
+ * (ADR-0013). The size in the URL is checked first (404), then the change itself (422).
  *
  * <p>INV-07: the whole change runs once per idempotency key. The key is claimed in this transaction, so it is
  * kept only if the change is (ADR-0014): a retry after a 404 or a 422 simply runs again.

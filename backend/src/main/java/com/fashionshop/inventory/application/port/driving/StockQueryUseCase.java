@@ -1,6 +1,6 @@
 package com.fashionshop.inventory.application.port.driving;
 
-import com.fashionshop.inventory.application.dto.LedgerPage;
+import com.fashionshop.inventory.application.dto.LedgerPageView;
 import com.fashionshop.inventory.application.dto.LedgerQuery;
 import com.fashionshop.inventory.application.dto.LowStockQuery;
 import com.fashionshop.inventory.application.dto.LowStockView;
@@ -14,7 +14,7 @@ public interface StockQueryUseCase {
     StockLevelView getLevel(String skuCode);
 
     /** A page of one size's ledger, newest first. */
-    LedgerPage listMovements(LedgerQuery query);
+    LedgerPageView listMovements(LedgerQuery query);
 
     /** Sizes to restock: available at or below the threshold (BR-25 ⚙5), fewest first. */
     Page<LowStockView> listLowStock(LowStockQuery query);

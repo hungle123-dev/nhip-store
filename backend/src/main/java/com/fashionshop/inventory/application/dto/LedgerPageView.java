@@ -4,10 +4,10 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** A page of the ledger. {@code next} is null on the last page. */
-public record LedgerPage(
-        List<LedgerLineView> lines, @Nullable LedgerPosition next) {
+public record LedgerPageView(
+        List<LedgerLineView> lines, @Nullable LedgerCursor next) {
 
-    public LedgerPage {
+    public LedgerPageView {
         lines = List.copyOf(lines);
     }
 }

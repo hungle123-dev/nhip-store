@@ -44,8 +44,8 @@ class StockQueryController {
                     String cursor,
             @RequestParam(required = false) @Nullable Integer limit) {
         var page = stockQuery.listMovements(new LedgerQuery(
-                skuCode, LedgerCursor.decode(cursor), limit == null ? LedgerQuery.DEFAULT_LIMIT : limit));
+                skuCode, LedgerCursorParam.decode(cursor), limit == null ? LedgerQuery.DEFAULT_LIMIT : limit));
         return new CursorResponse<>(
-                page.lines().stream().map(LedgerLineResponse::from).toList(), LedgerCursor.encode(page.next()));
+                page.lines().stream().map(LedgerLineResponse::from).toList(), LedgerCursorParam.encode(page.next()));
     }
 }

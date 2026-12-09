@@ -1,7 +1,7 @@
 package com.fashionshop.inventory.application.service;
 
 import com.fashionshop.catalog.CatalogApi;
-import com.fashionshop.inventory.application.dto.LedgerPage;
+import com.fashionshop.inventory.application.dto.LedgerPageView;
 import com.fashionshop.inventory.application.dto.LedgerQuery;
 import com.fashionshop.inventory.application.dto.LowStockQuery;
 import com.fashionshop.inventory.application.dto.LowStockView;
@@ -44,13 +44,13 @@ class StockQueryService implements StockQueryUseCase {
 
     /** One line more than asked tells whether there is a next page, without counting the whole ledger. */
     @Override
-    public LedgerPage listMovements(LedgerQuery query) {
+    public LedgerPageView listMovements(LedgerQuery query) {
         var lines = stock.ledger(sku(query.skuCode()), query.after(), query.limit() + 1);
         if (lines.size() <= query.limit()) {
-            return new LedgerPage(lines, null);
+            return new LedgerPageView(lines, null);
         }
         var page = lines.subList(0, query.limit());
-        return new LedgerPage(page, page.getLast().position());
+        return new LedgerPageView(page, page.getLast().position());
     }
 
     /** The catalog names the whole page's sizes in one call, not one call per row. */

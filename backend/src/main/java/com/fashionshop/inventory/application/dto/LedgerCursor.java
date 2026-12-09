@@ -5,6 +5,6 @@ import java.util.UUID;
 
 /**
  * Where a page of the ledger stopped: the last line shown. Two lines can share a time, so the ID breaks the tie
- * and the order is total (lesson G4.01 8.3).
+ * and the order is total.
  */
-public record LedgerPosition(Instant at, UUID id) {}
+public record LedgerCursor(Instant at, UUID id) {}

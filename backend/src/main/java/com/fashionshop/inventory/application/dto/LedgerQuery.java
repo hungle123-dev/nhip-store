@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param after the last line of the previous page; null for the first page
  */
-public record LedgerQuery(String skuCode, @Nullable LedgerPosition after, int limit) {
+public record LedgerQuery(String skuCode, @Nullable LedgerCursor after, int limit) {
 
     public static final int DEFAULT_LIMIT = 20;
     public static final int MAX_LIMIT = 100;

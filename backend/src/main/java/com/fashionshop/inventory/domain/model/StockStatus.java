@@ -2,7 +2,7 @@ package com.fashionshop.inventory.domain.model;
 
 /**
  * What a customer is told about a size (INV-11, BR-25): a level, never the number. Stock counts read over time
- * would give away how well each model sells (lesson G8.05 7).
+ * would give away how well each model sells.
  */
 public enum StockStatus {
     IN_STOCK,
