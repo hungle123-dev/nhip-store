@@ -90,8 +90,10 @@ backend/
         ├── java/com/fashionshop/
         │   ├── ModularityTest.java             ApplicationModules.verify() + sinh sơ đồ module
         │   ├── ArchitectureTest.java           Luật ArchUnit (coding-conventions mục 2.10)
-        │   ├── <module>/...                    Test đặt cùng package với code được test
-        │   └── support/                        Testcontainers, builder dữ liệu test, fixture
+        │   ├── IntegrationTest.java            @IntegrationTest: một context, một container chung
+        │   ├── TestcontainersConfiguration.java
+        │   └── <module>/...                    Test đặt cùng package với code được test;
+        │                                       fixture của module ở <module>/domain/ (CatalogFixtures)
         └── resources/
 ```
 
@@ -101,10 +103,11 @@ shared/
 ├── domain/        Money, Quantity, TypedId (UUIDv7), DomainException, ErrorCode, Clock helpers
 ├── application/   UseCase, Page, IdempotencyStore (port ghi nhận Idempotency-Key, ADR-0014)
 ├── web/           GlobalExceptionHandler (Problem Details), PageResponse, CursorResponse và Cursors (phân trang con trỏ), IdempotencyKeys
-├── persistence/   BaseAuditedEntity, các converter JPA (Money, typed id), JdbcIdempotencyStore
-├── security/      SecurityConfig, JWT, CurrentUser
-├── observability/ Cấu hình log MDC, metrics chung
-└── config/        Jackson, Clock bean, cấu hình thời gian
+├── persistence/   Converter JPA (Money), adapter của port Idempotency-Key. Không có lớp cha "audited":
+│                  thời gian do domain giữ (ADR-0011)
+├── security/      SecurityConfig, Permissions, Roles; JWT và CurrentUser từ M3
+├── observability/ (M7) Cấu hình log MDC, metrics chung
+└── config/        Clock bean, @Async, OpenAPI
 ```
 > **Luật:** `shared` không được phụ thuộc vào module nghiệp vụ nào. Chỉ đưa vào `shared` thứ mà **≥ 3 module** cần. "Có thể sau này cần" thì chưa đưa vào.
 
@@ -134,12 +137,14 @@ ordering/
 │   │   └── OrderCode.java          NP-YYMMDD-XXXX
 │   └── exception/
 │       ├── OrderingErrorCode.java  enum implements shared ErrorCode
-│       └── OrderNotCancellableException.java
+│       └── OrderingException.java  một class cho cả module, factory theo từng lỗi: notCancellable(code)
 │
 ├── application/                    VÒNG GIỮA. Điều phối use case, ranh giới transaction
-│   ├── dto/                        Command vào, View ra: giá trị thường, không kiểu domain
+│   ├── dto/                        Giá trị thường, không kiểu domain. Chỉ Command, Query, View, Input, Cursor
 │   │   ├── PlaceOrderCommand.java
+│   │   ├── OrderListQuery.java
 │   │   └── OrderView.java          Ảnh chụp chỉ đọc, dựng trong transaction
+│   ├── event/                      Event chỉ dùng trong module (event công khai ở events/)
 │   ├── port/
 │   │   ├── driving/                Cổng VÀO: adapter gọi
 │   │   │   ├── PlaceOrderUseCase.java     extends UseCase<PlaceOrderCommand, OrderView>
@@ -147,11 +152,13 @@ ordering/
 │   │   │   └── OrderQueryUseCase.java     đọc gom theo aggregate: get…, list…
 │   │   └── driven/                 Cổng RA: application cần, infrastructure cài đặt
 │   │       └── OrderRepositoryPort.java   nói bằng kiểu domain
-│   └── service/                    Cài đặt driving port; @Service @Transactional ở đây
-│       ├── PlaceOrderService.java  method execute(command)
+│   └── service/                    Mọi thứ điều phối nghiệp vụ, đều package-private; @Transactional ở đây
+│       ├── PlaceOrderService.java  Cài đặt port vào: method execute(command)
 │       ├── CancelOrderService.java
 │       ├── OrderQueryService.java
+│       ├── OrderEditor.java        Helper dùng chung của các use case (như ProductEditor)
 │       ├── ExpireOrdersJob.java    @Scheduled, chỉ chạy ở profile worker
+│       ├── OrderFileCleaner.java   Listener nội bộ: không đi qua use case (như ImageFileCleaner)
 │       └── OrderingFacade.java     Cài đặt OrderingApi
 │
 └── infrastructure/                 VÒNG NGOÀI. Mỗi adapter một package, mọi class trong đó package-private
@@ -161,14 +168,15 @@ ordering/
     │   ├── PlaceOrderRequest.java
     │   ├── OrderResponse.java
     │   └── ApiOrderStatus.java     enum/định dạng của API, có test so với domain
-    ├── listener/                   Adapter vào: event của module khác
+    ├── listener/                   Adapter vào: event của module khác, chỉ gọi port vào
     │   └── PaymentEventsListener.java
     ├── persistence/                Adapter ra: cài đặt port.driven
     │   ├── OrderPersistenceAdapter.java
     │   ├── OrderJpaEntity.java     @Entity chỉ ở đây, private field + getter/setter
     │   ├── OrderJpaRepository.java Spring Data interface
     │   ├── OrderMapper.java        @Component chép OrderJpaEntity ↔ Order, gọi Order.restore(...)
-    │   └── OrderQueries.java       Truy vấn đọc bằng JdbcClient
+    │   └── OrderListQueries.java   Cài đặt port đọc OrderListPort bằng JdbcClient
+    ├── storage/                    Adapter ra tới hệ thống ngoài: <Công nghệ><X>Adapter (S3ImageStorageAdapter)
     └── config/
         └── OrderingProperties.java       @ConfigurationProperties("shop.ordering")
 ```
@@ -189,6 +197,22 @@ infrastructure.persistence ──► application.port.driven ◄─────�
 - Module khác chỉ thấy `OrderingApi`, `OrderSummary`, `events/`.
 
 Module nhỏ (ví dụ `geo`, `audit`) được bỏ những thư mục không cần, nhưng **không** được tạo thêm kiểu thư mục khác ngoài mẫu.
+
+### 3.1. Lần theo một tính năng
+
+Mẫu này xếp theo **vai trò kỹ thuật**, nên một tính năng nằm rải ở nhiều thư mục. Đó là cái giá đã chấp nhận để trình biên dịch giữ ranh giới (ADR-0011). Muốn đọc một tính năng thì đi theo đúng một đường, ví dụ "đăng bán sản phẩm" (CAT-19):
+
+| Bước | File | Làm gì |
+|---|---|---|
+| 1. HTTP | `infrastructure/web/ProductStatusAdminController` | Đọc `If-Match`, dựng `PublishProductCommand` |
+| 2. Hợp đồng | `application/port/driving/PublishProductUseCase` | Interface controller biết |
+| 3. Dữ liệu vào | `application/dto/PublishProductCommand` | ID và version, không có kiểu domain |
+| 4. Điều phối | `application/service/PublishProductService` | `@PreAuthorize`, `@Transactional`, gọi `ProductEditor` |
+| 5. Các bước chung | `application/service/ProductEditor` | Tải, kiểm version, sửa qua root, lưu, dựng view |
+| 6. Luật | `domain/model/Product#publish` | Bảng chuyển trạng thái, gom mọi chỗ còn thiếu |
+| 7. Lưu | `infrastructure/persistence/ProductPersistenceAdapter` | Chép sang `*JpaEntity`, dịch lỗi constraint |
+
+Tên file cùng một tính năng dùng chung gốc (`PublishProduct…`), nên tìm theo tên (Ctrl+Shift+N trong IntelliJ, Ctrl+P trong VS Code) thường nhanh hơn duyệt thư mục.
 
 ---
 
@@ -245,7 +269,11 @@ frontend/
 | Luật nghiệp vụ (ví dụ "đơn COD ≤ 5 triệu") | `backend/.../<module>/domain/model/` (hoặc `valueobject/`) |
 | Một use case mới | `application/port/driving/<Verb><Noun>UseCase.java` + `application/service/<Verb><Noun>Service.java` + command trong `application/dto/` |
 | Endpoint mới | `.../<module>/infrastructure/web/`, sau đó chạy `task contracts` để cập nhật `contracts/openapi.json` |
-| Query đọc phức tạp hoặc read model | `.../<module>/infrastructure/persistence/<X>Queries.java` (JdbcClient) |
+| Query đọc phức tạp hoặc read model | Port `application/port/driven/<X>Port.java` + cài đặt `infrastructure/persistence/<X>Queries.java` (JdbcClient) |
+| Một lỗi nghiệp vụ mới | Một giá trị trong `domain/exception/<Module>ErrorCode` + một factory method trong `<Module>Exception` |
+| Nghe event của module khác | `infrastructure/listener/<Nguồn>EventsListener.java`, gọi một use case |
+| Dọn dẹp sau commit trong cùng module | `application/service/`, package-private, tên nói việc nó làm (`ImageFileCleaner`) |
+| Gọi dịch vụ ngoài (S3, cổng thanh toán) | Port `application/port/driven/<X>Port.java` + `infrastructure/<loại>/<Công nghệ><X>Adapter.java` |
 | Đổi schema DB | `backend/src/main/resources/db/migration/V<yyyyMMddHHmm>__<module>_<mô_tả>.sql` |
 | Thứ nhiều module cần (≥ 3) | `backend/.../shared/` |
 | Trang mới | `frontend/src/app/...` + component trong `features/<x>/components/` |

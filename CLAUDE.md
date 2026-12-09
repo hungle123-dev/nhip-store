@@ -8,7 +8,7 @@ NHỊP: shop thời trang và thể thao, làm portfolio. Backend chiếm khoả
 - [docs/engineering/repo-structure.md](docs/engineering/repo-structure.md): mẫu module, đặt file mới ở đâu
 - [docs/product/srs.md](docs/product/srs.md) và [srs-learning.md](docs/product/srs-learning.md): việc phải làm, kèm thẻ học cho từng ID
 
-`CONTRIBUTING.md` bước 4 còn ghi `internal.{domain,…}`. Bố cục đó đã cũ; bố cục đúng là ba vòng ở dưới (ADR-0011).
+Quy ước đặt tên (DTO, port, adapter, exception, listener) ở coding-conventions mục 2.2; một module mẫu ở repo-structure mục 3.
 
 ## Cách làm việc với người dùng
 
