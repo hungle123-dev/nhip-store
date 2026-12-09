@@ -40,6 +40,7 @@ import com.fashionshop.catalog.application.port.driving.UpdateVariantUseCase;
 import com.fashionshop.catalog.domain.CatalogFixtures;
 import com.fashionshop.catalog.domain.TestImages;
 import com.fashionshop.catalog.domain.valueobject.CatalogPolicy;
+import com.fashionshop.shared.application.PageRequest;
 import com.fashionshop.shared.security.Roles;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -130,7 +131,7 @@ class CatalogAccessMatrixTest {
                     "listProducts",
                     READ,
                     ctx -> ctx.getBean(ProductQueryUseCase.class)
-                            .listProducts(new ProductListQuery(1, 24, Set.of(), null))),
+                            .listProducts(new ProductListQuery(new PageRequest(1, 24), Set.of(), null))),
             new Row(
                     CreateProductUseCase.class,
                     "execute",

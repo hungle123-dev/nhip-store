@@ -139,4 +139,11 @@ class StockAdminControllerTest {
                         .map(Enum::name)
                         .toList());
     }
+
+    /** A note the web lets through but the domain refuses would be a 500, not a 400. */
+    @Test
+    void noteLimitMatchesTheDomain() {
+        assertThat(StockMovementRequest.MAX_NOTE)
+                .isEqualTo(com.fashionshop.inventory.domain.valueobject.StockChange.MAX_NOTE_LENGTH);
+    }
 }

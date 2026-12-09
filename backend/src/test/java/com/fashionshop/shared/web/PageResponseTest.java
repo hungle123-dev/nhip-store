@@ -3,6 +3,7 @@ package com.fashionshop.shared.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fashionshop.shared.application.Page;
+import com.fashionshop.shared.application.PageRequest;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +13,7 @@ class PageResponseTest {
     void clampsOutOfRangeQueries() {
         assertThat(PageQuery.of(0, 500)).isEqualTo(new PageQuery(1, PageQuery.MAX_SIZE));
         assertThat(PageQuery.of(null, null)).isEqualTo(new PageQuery(1, PageQuery.DEFAULT_SIZE));
-        assertThat(PageQuery.of(3, 24).offset()).isEqualTo(48);
+        assertThat(PageQuery.of(3, 24).toRequest()).isEqualTo(new PageRequest(3, 24));
     }
 
     @Test

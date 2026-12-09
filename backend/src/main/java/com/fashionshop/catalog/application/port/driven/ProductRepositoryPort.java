@@ -8,8 +8,8 @@ import com.fashionshop.shared.domain.SkuId;
 import java.util.Optional;
 
 /**
- * Port: what the use cases need from storage, in domain words. One per
- * aggregate root; the adapter in {@code persistence} decides how, the domain never knows a database exists.
+ * Port: what the use cases need from storage, in domain words. One per aggregate root; the adapter in
+ * {@code persistence} decides how, the domain never knows a database exists.
  */
 public interface ProductRepositoryPort {
 
@@ -17,7 +17,7 @@ public interface ProductRepositoryPort {
 
     /**
      * Writes the product now, not at commit, and returns it as stored (with its new {@code version}). A unique
-     * constraint hit comes back as an {@code CatalogException}; an edit of a version that is no longer
+     * constraint hit comes back as a {@code CatalogException}; an edit of a version that is no longer
      * current as an optimistic locking failure.
      */
     Product save(Product product);

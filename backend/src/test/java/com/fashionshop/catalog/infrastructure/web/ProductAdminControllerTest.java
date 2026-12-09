@@ -21,6 +21,7 @@ import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
 import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.shared.application.Page;
+import com.fashionshop.shared.application.PageRequest;
 import com.fashionshop.shared.domain.StaleVersionException;
 import com.fashionshop.shared.security.SecurityConfigTestAccess;
 import java.time.Instant;
@@ -276,7 +277,8 @@ class ProductAdminControllerTest {
                 .exchange();
 
         assertThat(result).hasStatusOk();
-        verify(productQuery).listProducts(new ProductListQuery(1, 48, Set.of("DRAFT", "ACTIVE"), "giay"));
+        verify(productQuery)
+                .listProducts(new ProductListQuery(new PageRequest(1, 48), Set.of("DRAFT", "ACTIVE"), "giay"));
     }
 
     @Test

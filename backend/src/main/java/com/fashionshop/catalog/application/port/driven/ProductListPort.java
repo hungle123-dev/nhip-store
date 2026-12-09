@@ -3,6 +3,7 @@ package com.fashionshop.catalog.application.port.driven;
 import com.fashionshop.catalog.application.dto.ProductSummaryView;
 import com.fashionshop.catalog.domain.model.ProductStatus;
 import com.fashionshop.shared.application.Page;
+import com.fashionshop.shared.application.PageRequest;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -19,14 +20,10 @@ public interface ProductListPort {
      * @param statuses statuses to keep; empty means every status
      * @param text plain text matched inside name or slug, ignoring case and accents; never a pattern
      */
-    record Criteria(Set<ProductStatus> statuses, @Nullable String text, int page, int size) {
+    record Criteria(Set<ProductStatus> statuses, @Nullable String text, PageRequest page) {
 
         public Criteria {
             statuses = Set.copyOf(statuses);
-        }
-
-        public long offset() {
-            return (long) (page - 1) * size;
         }
     }
 }

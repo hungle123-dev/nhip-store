@@ -5,6 +5,7 @@ import com.fashionshop.inventory.application.dto.LedgerLineView;
 import com.fashionshop.inventory.application.port.driven.StockReadPort;
 import com.fashionshop.inventory.domain.valueobject.StockLevel;
 import com.fashionshop.shared.application.Page;
+import com.fashionshop.shared.application.PageRequest;
 import com.fashionshop.shared.domain.SkuId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -88,11 +89,11 @@ class StockReadQueries implements StockReadPort {
      * an expression index only on the same expression, so {@code reserved - on_hand >= -5} would scan the table.
      */
     @Override
-    public Page<LowStockRow> lowStock(int threshold, int page, int size) {
+    public Page<LowStockRow> lowStock(int threshold, PageRequest page) {
         var rows = jdbc.sql(LOW_STOCK)
                 .param("threshold", threshold)
-                .param("size", size)
-                .param("offset", (long) (page - 1) * size)
+                .param("size", page.size())
+                .param("offset", page.offset())
                 .query((rs, row) -> new LowStockRow(
                         new SkuId(rs.getObject("sku_id", UUID.class)),
                         new StockLevel(rs.getInt("on_hand"), rs.getInt("reserved"))))
@@ -101,7 +102,7 @@ class StockReadQueries implements StockReadPort {
                 .param(threshold)
                 .query(Long.class)
                 .single();
-        return new Page<>(rows, page, size, total);
+        return page.page(rows, total);
     }
 
     private static LedgerLineView line(ResultSet rs, int row) throws SQLException {

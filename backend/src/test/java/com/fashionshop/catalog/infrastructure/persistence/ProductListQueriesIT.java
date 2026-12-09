@@ -19,6 +19,7 @@ import com.fashionshop.catalog.domain.model.ProductStatus;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.catalog.domain.valueobject.VariantCode;
 import com.fashionshop.shared.application.Page;
+import com.fashionshop.shared.application.PageRequest;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -92,10 +93,10 @@ class ProductListQueriesIT {
         setStatus(active, ProductStatus.ACTIVE); // publishing arrives in slice 2b-4
         setStatus(archived, ProductStatus.ARCHIVED);
 
-        var onSale = productList.list(new Criteria(Set.of(ProductStatus.ACTIVE), token, 1, 24));
-        var notDraft =
-                productList.list(new Criteria(Set.of(ProductStatus.ACTIVE, ProductStatus.ARCHIVED), token, 1, 24));
-        var any = productList.list(new Criteria(Set.of(), token, 1, 24));
+        var onSale = productList.list(new Criteria(Set.of(ProductStatus.ACTIVE), token, new PageRequest(1, 24)));
+        var notDraft = productList.list(
+                new Criteria(Set.of(ProductStatus.ACTIVE, ProductStatus.ARCHIVED), token, new PageRequest(1, 24)));
+        var any = productList.list(new Criteria(Set.of(), token, new PageRequest(1, 24)));
 
         assertThat(ids(onSale)).containsExactly(active.value());
         assertThat(ids(notDraft)).containsExactly(archived.value(), active.value());
@@ -120,7 +121,7 @@ class ProductListQueriesIT {
 
         var seen = new ArrayList<UUID>();
         for (int page = 1; page <= 3; page++) {
-            var result = productList.list(new Criteria(Set.of(), token, page, 2));
+            var result = productList.list(new Criteria(Set.of(), token, new PageRequest(page, 2)));
             assertThat(result.totalItems()).isEqualTo(5);
             seen.addAll(ids(result));
         }
@@ -175,7 +176,7 @@ class ProductListQueriesIT {
     }
 
     private Page<ProductSummaryView> search(String text) {
-        return productList.list(new Criteria(Set.of(), text, 1, 24));
+        return productList.list(new Criteria(Set.of(), text, new PageRequest(1, 24)));
     }
 
     private static List<UUID> ids(Page<ProductSummaryView> page) {

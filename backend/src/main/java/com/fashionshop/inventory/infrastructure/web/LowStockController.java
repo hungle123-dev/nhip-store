@@ -30,8 +30,7 @@ class LowStockController {
     PageResponse<LowStockResponse> lowStock(
             @RequestParam(required = false) @Nullable Integer page,
             @RequestParam(required = false) @Nullable Integer size) {
-        var paging = PageQuery.of(page, size);
-        return PageResponse.from(stockQuery.listLowStock(new LowStockQuery(paging.page(), paging.size())))
-                .map(LowStockResponse::from);
+        var query = new LowStockQuery(PageQuery.of(page, size).toRequest());
+        return PageResponse.from(stockQuery.listLowStock(query)).map(LowStockResponse::from);
     }
 }

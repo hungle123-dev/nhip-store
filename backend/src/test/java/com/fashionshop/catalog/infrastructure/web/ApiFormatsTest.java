@@ -2,6 +2,7 @@ package com.fashionshop.catalog.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fashionshop.catalog.domain.model.ProductImage;
 import com.fashionshop.catalog.domain.valueobject.CategoryPath;
 import com.fashionshop.catalog.domain.valueobject.SizeLabel;
 import com.fashionshop.catalog.domain.valueobject.SkuSpec;
@@ -11,8 +12,8 @@ import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 /**
- * The web layer repeats formats and enum values instead of importing the domain (lesson G3.07 8.3). This test
- * is the price of that separation: it fails the build the moment the two drift apart.
+ * The web layer repeats formats and enum values instead of importing the domain. This test is the
+ * price of that separation: it fails the build the moment the two drift apart.
  */
 class ApiFormatsTest {
 
@@ -25,6 +26,7 @@ class ApiFormatsTest {
         assertThat(ApiFormats.VARIANT_CODE_MAX).isEqualTo(VariantCode.MAX_LENGTH);
         assertThat(ApiFormats.SIZE).isEqualTo(SizeLabel.PATTERN);
         assertThat(ApiFormats.GTIN).isEqualTo(SkuSpec.GTIN_PATTERN);
+        assertThat(ApiFormats.ALT_MAX).isEqualTo(ProductImage.MAX_ALT_LENGTH);
     }
 
     @Test

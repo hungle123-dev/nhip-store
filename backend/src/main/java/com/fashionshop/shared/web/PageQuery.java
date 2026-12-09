@@ -1,5 +1,7 @@
 package com.fashionshop.shared.web;
 
+import com.fashionshop.shared.application.PageRequest;
+
 /**
  * Validated {@code page} and {@code size} query parameters. Out-of-range values are clamped instead of
  * rejected, so a hand-edited URL still shows something sensible.
@@ -18,7 +20,8 @@ public record PageQuery(int page, int size) {
         return new PageQuery(page == null ? 1 : page, size == null ? DEFAULT_SIZE : size);
     }
 
-    public long offset() {
-        return (long) (page - 1) * size;
+    /** The clamped values as the application takes them. */
+    public PageRequest toRequest() {
+        return new PageRequest(page, size);
     }
 }

@@ -56,7 +56,7 @@ class StockQueryService implements StockQueryUseCase {
     /** The catalog names the whole page's sizes in one call, not one call per row. */
     @Override
     public Page<LowStockView> listLowStock(LowStockQuery query) {
-        var rows = stock.lowStock(threshold.value(), query.page(), query.size());
+        var rows = stock.lowStock(threshold.value(), query.page());
         var labels = catalog.describe(
                 rows.items().stream().map(StockReadPort.LowStockRow::sku).toList());
         return rows.map(row -> {
