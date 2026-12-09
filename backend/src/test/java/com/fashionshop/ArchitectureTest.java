@@ -5,10 +5,15 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.fashionshop.shared.domain.DomainException;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.Entity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -143,4 +148,93 @@ class ArchitectureTest {
             .orShould()
             .callMethod(java.time.OffsetDateTime.class, "now")
             .because("time comes from the injected Clock");
+
+    // Naming (coding-conventions 2.2): the suffix says what a class is, so nobody has to open it to find out.
+
+    @ArchTest
+    static final ArchRule drivingPortsAreUseCases = classes()
+            .that()
+            .resideInAPackage("..application.port.driving..")
+            .and()
+            .areTopLevelClasses()
+            .should()
+            .haveSimpleNameEndingWith("UseCase")
+            .because("a driving port is <Verb><Noun>UseCase or <Aggregate>QueryUseCase");
+
+    @ArchTest
+    static final ArchRule useCasesAreImplementedByServices = classes()
+            .that()
+            .implement(describe(
+                    "a driving port", javaClass -> javaClass.getPackageName().contains(".application.port.driving")))
+            .should()
+            .haveSimpleNameEndingWith("Service")
+            .because("a use case is implemented by <Verb><Noun>Service");
+
+    @ArchTest
+    static final ArchRule drivenPortsEndWithPort = classes()
+            .that()
+            .resideInAPackage("..application.port.driven..")
+            .and()
+            .areTopLevelClasses()
+            .should()
+            .haveSimpleNameEndingWith("Port")
+            .because("a driven port is <Aggregate>RepositoryPort or <X>Port");
+
+    @ArchTest
+    static final ArchRule drivenPortsAreImplementedByAdaptersOrQueries = classes()
+            .that()
+            .implement(describe(
+                    "a driven port", javaClass -> javaClass.getSimpleName().endsWith("Port")))
+            .should()
+            .haveSimpleNameEndingWith("Adapter")
+            .orShould()
+            .haveSimpleNameEndingWith("Queries")
+            .because("storage is <Aggregate>PersistenceAdapter, reads are <X>Queries, outside systems"
+                    + " <Tech><X>Adapter");
+
+    @ArchTest
+    static final ArchRule moduleApisAreImplementedByFacades = classes()
+            .that()
+            .implement(describe(
+                    "a module API",
+                    javaClass -> javaClass.getSimpleName().endsWith("Api")
+                            && javaClass
+                                            .getPackageName()
+                                            .chars()
+                                            .filter(c -> c == '.')
+                                            .count()
+                                    == 2))
+            .should()
+            .haveSimpleNameEndingWith("Facade")
+            .because("<Module>Api is implemented by <Module>Facade");
+
+    @ArchTest
+    static final ArchRule applicationDtosUseTheFiveSuffixes = classes()
+            .that()
+            .resideInAPackage("..application.dto..")
+            .and()
+            .areTopLevelClasses()
+            .should()
+            .haveNameMatching(".*(Command|Query|View|Input|Cursor)")
+            .because("a DTO of a use case is a Command, Query, View, Input or Cursor");
+
+    /** HTTP status comes from the error code, so a second exception class per module would carry nothing. */
+    @ArchTest
+    static final ArchRule oneExceptionClassPerModule = classes()
+            .that()
+            .areAssignableTo(DomainException.class)
+            .and()
+            .resideOutsideOfPackage("com.fashionshop.shared..")
+            .should(new ArchCondition<JavaClass>("be named <Module>Exception") {
+                @Override
+                public void check(JavaClass javaClass, ConditionEvents events) {
+                    var module = javaClass.getPackageName().split("\\.")[2];
+                    var expected = Character.toUpperCase(module.charAt(0)) + module.substring(1) + "Exception";
+                    if (!javaClass.getSimpleName().equals(expected)) {
+                        events.add(SimpleConditionEvent.violated(
+                                javaClass,
+                                javaClass.getName() + " should be the module's only exception, " + expected));
+                    }
+                }
+            });
 }
