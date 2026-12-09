@@ -9,8 +9,7 @@ import static org.mockito.Mockito.never;
 
 import com.fashionshop.catalog.application.dto.CreateProductCommand;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.ProductStatus;
 import com.fashionshop.catalog.domain.valueobject.Slug;
 import java.util.Optional;
@@ -37,8 +36,7 @@ class CreateProductServiceTest {
 
         assertThatThrownBy(() -> service.execute(new CreateProductCommand(Ports.details("nhip-run"))))
                 .isInstanceOfSatisfying(
-                        IdentifierTakenException.class,
-                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.SLUG_TAKEN));
+                        CatalogException.class, e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.SLUG_TAKEN));
         then(ports.products).should(never()).save(any());
     }
 
@@ -48,7 +46,7 @@ class CreateProductServiceTest {
 
         assertThatThrownBy(() -> service.execute(new CreateProductCommand(Ports.details("nhip-run"))))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.CATEGORY_NOT_FOUND));
         then(ports.products).should(never()).save(any());
     }

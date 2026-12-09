@@ -1,9 +1,7 @@
 package com.fashionshop.catalog.domain.model;
 
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.ImageId;
 import com.fashionshop.catalog.domain.valueobject.NewImage;
 import com.fashionshop.catalog.domain.valueobject.NewVariant;
@@ -148,7 +146,7 @@ public final class Variant {
 
     Sku addSku(SkuId skuId, SkuSpec spec, Instant now) {
         if (skus.stream().anyMatch(sku -> sku.size().equals(spec.size()))) {
-            throw new IdentifierTakenException(
+            throw CatalogException.taken(
                     CatalogErrorCode.DUPLICATE_SIZE,
                     "Phối màu " + code + " đã có size " + spec.size() + ".",
                     spec.size().value());
@@ -161,7 +159,7 @@ public final class Variant {
     }
 
     void removeSku(String skuCode, Instant now) {
-        var sku = findSku(skuCode).orElseThrow(() -> CatalogItemNotFoundException.sku(skuCode));
+        var sku = findSku(skuCode).orElseThrow(() -> CatalogException.skuNotFound(skuCode));
         skus.remove(sku);
         this.updatedAt = now;
     }
@@ -169,7 +167,7 @@ public final class Variant {
     /** IMG-01, IMG-04: a new image goes last; a full colourway takes no more. */
     ProductImage addImage(NewImage image, String alt, int maxImages, Instant now) {
         if (images.size() >= maxImages) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.TOO_MANY_IMAGES,
                     "Phối màu " + code + " đã có đủ " + maxImages + " ảnh.",
                     Map.of("variant", code.value(), "max", maxImages));
@@ -197,7 +195,7 @@ public final class Variant {
                 order.stream().filter(id -> !current.contains(id)).distinct().toList();
         var missing = current.stream().filter(id -> !seen.contains(id)).toList();
         if (!duplicates.isEmpty() || !unknown.isEmpty() || !missing.isEmpty()) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.INVALID_IMAGE_ORDER,
                     "Thứ tự mới phải gồm mỗi ảnh của phối màu " + code + " đúng một lần.",
                     Map.of(
@@ -227,9 +225,9 @@ public final class Variant {
         var image = images.stream()
                 .filter(i -> i.id().equals(imageId))
                 .findFirst()
-                .orElseThrow(() -> CatalogItemNotFoundException.image(imageId));
+                .orElseThrow(() -> CatalogException.imageNotFound(imageId));
         if (images.size() - 1 < minToKeep) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.NOT_ENOUGH_IMAGES,
                     "Phối màu " + code + " của sản phẩm đang bán phải giữ ít nhất " + minToKeep + " ảnh.",
                     Map.of("variant", code.value(), "min", minToKeep, "current", images.size()));

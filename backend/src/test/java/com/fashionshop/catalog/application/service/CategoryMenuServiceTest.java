@@ -9,7 +9,7 @@ import com.fashionshop.catalog.application.dto.CategoryNodeView;
 import com.fashionshop.catalog.application.port.driven.CategoryMenuPort;
 import com.fashionshop.catalog.application.port.driven.CategoryMenuPort.CategoryRow;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.Gender;
 import java.util.List;
 import java.util.Set;
@@ -79,7 +79,7 @@ class CategoryMenuServiceTest {
             assertThatThrownBy(() -> service.getCategory(path))
                     .as(path)
                     .isInstanceOfSatisfying(
-                            CatalogItemNotFoundException.class,
+                            CatalogException.class,
                             e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.CATEGORY_PATH_NOT_FOUND));
         }
     }

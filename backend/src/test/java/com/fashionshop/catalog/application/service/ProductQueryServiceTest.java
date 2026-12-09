@@ -9,7 +9,8 @@ import static org.mockito.Mockito.verify;
 
 import com.fashionshop.catalog.application.dto.ProductListQuery;
 import com.fashionshop.catalog.application.port.driven.ProductListPort.Criteria;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
+import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.ProductStatus;
 import com.fashionshop.shared.application.Page;
 import java.util.List;
@@ -36,7 +37,9 @@ class ProductQueryServiceTest {
     @Test
     void anUnknownProductIsNotFound() {
         assertThatThrownBy(() -> service.getProduct(UUID.randomUUID()))
-                .isInstanceOf(CatalogItemNotFoundException.class);
+                .isInstanceOfSatisfying(
+                        CatalogException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.PRODUCT_NOT_FOUND));
     }
 
     @Test

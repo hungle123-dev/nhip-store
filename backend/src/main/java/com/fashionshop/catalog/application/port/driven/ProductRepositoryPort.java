@@ -17,7 +17,7 @@ public interface ProductRepositoryPort {
 
     /**
      * Writes the product now, not at commit, and returns it as stored (with its new {@code version}). A unique
-     * constraint hit comes back as an {@code IdentifierTakenException}; an edit of a version that is no longer
+     * constraint hit comes back as an {@code CatalogException}; an edit of a version that is no longer
      * current as an optimistic locking failure.
      */
     Product save(Product product);

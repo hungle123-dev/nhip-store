@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.CatalogPolicy;
 import com.fashionshop.catalog.domain.valueobject.ImageId;
 import com.fashionshop.catalog.domain.valueobject.ImageType;
@@ -107,15 +107,14 @@ class ProductPublishRulesTest {
             Product product, CatalogPolicy policy, List<String> productGaps, Map<String, List<String>> variantGaps) {
         var updatedAt = product.updatedAt();
 
-        assertThatThrownBy(() -> product.publish(policy, LATER))
-                .isInstanceOfSatisfying(CatalogRuleViolationException.class, e -> {
-                    assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.NOT_PUBLISHABLE);
-                    assertThat(e.arguments())
-                            .containsEntry("product", productGaps)
-                            .containsEntry("variants", variantGaps)
-                            .containsEntry("minImages", policy.minImagesPerVariant());
-                    assertThat(e).hasMessageContaining("đăng bán");
-                });
+        assertThatThrownBy(() -> product.publish(policy, LATER)).isInstanceOfSatisfying(CatalogException.class, e -> {
+            assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.NOT_PUBLISHABLE);
+            assertThat(e.arguments())
+                    .containsEntry("product", productGaps)
+                    .containsEntry("variants", variantGaps)
+                    .containsEntry("minImages", policy.minImagesPerVariant());
+            assertThat(e).hasMessageContaining("đăng bán");
+        });
         assertThat(product.status()).isEqualTo(ProductStatus.DRAFT);
         assertThat(product.firstPublishedAt()).isEmpty();
         assertThat(product.updatedAt()).isEqualTo(updatedAt);

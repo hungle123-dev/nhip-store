@@ -15,9 +15,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.fashionshop.catalog.domain.CatalogFixtures;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.NewVariant;
 import com.fashionshop.catalog.domain.valueobject.ProductDetails;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
@@ -73,10 +71,12 @@ class ProductTest {
 
         assertThatThrownBy(() -> Product.draft(id, tooMany, POLICY, NOW))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.QUANTITY_LIMIT_OUT_OF_RANGE));
         assertThatThrownBy(() -> Product.draft(id, none, POLICY, NOW))
-                .isInstanceOf(CatalogRuleViolationException.class);
+                .isInstanceOfSatisfying(
+                        CatalogException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.QUANTITY_LIMIT_OUT_OF_RANGE));
         assertThat(Product.draft(id, withLimit(1), POLICY, NOW).maxQuantityPerOrder())
                 .isEqualTo(1);
     }
@@ -98,8 +98,7 @@ class ProductTest {
 
         assertThatThrownBy(() -> product.updateDetails(renamed, POLICY, NOW))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
-                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.SLUG_LOCKED));
+                        CatalogException.class, e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.SLUG_LOCKED));
         assertThat(product.slug()).isEqualTo(new Slug("nhip-run"));
     }
 
@@ -124,7 +123,7 @@ class ProductTest {
 
         assertThatThrownBy(() -> product.addVariant(variantId(), sameColour, NOW))
                 .isInstanceOfSatisfying(
-                        IdentifierTakenException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.DUPLICATE_COLOR));
         assertThat(product.variants()).hasSize(1);
     }
@@ -136,7 +135,7 @@ class ProductTest {
 
         assertThatThrownBy(() -> product.addVariant(variantId(), black("RN1024-WHT"), NOW))
                 .isInstanceOfSatisfying(
-                        IdentifierTakenException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.VARIANT_CODE_TAKEN));
     }
 
@@ -150,7 +149,9 @@ class ProductTest {
 
         assertThat(product.variant(WHITE).colorFamily()).isEqualTo(ColorFamily.BEIGE);
         assertThatThrownBy(() -> product.changeVariant(WHITE, "Đen", ColorFamily.BLACK, NOW))
-                .isInstanceOf(IdentifierTakenException.class);
+                .isInstanceOfSatisfying(
+                        CatalogException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.DUPLICATE_COLOR));
         assertThat(product.variant(WHITE).colorName()).isEqualTo("Trắng");
     }
 
@@ -161,7 +162,7 @@ class ProductTest {
 
         assertThatThrownBy(() -> product.changePrice(missing, VariantPrice.listOnly(Money.of(1)), NOW))
                 .isInstanceOfSatisfying(
-                        CatalogItemNotFoundException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.VARIANT_NOT_FOUND));
     }
 
@@ -200,7 +201,7 @@ class ProductTest {
 
         assertThatThrownBy(() -> product.addSku(WHITE, skuId(), size("42", 42), NOW))
                 .isInstanceOfSatisfying(
-                        IdentifierTakenException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.DUPLICATE_SIZE));
         assertThat(product.variant(WHITE).skus()).hasSize(1);
     }
@@ -216,8 +217,7 @@ class ProductTest {
 
         assertThatThrownBy(() -> product.addSku(black, skuId(), sameBarcode, NOW))
                 .isInstanceOfSatisfying(
-                        IdentifierTakenException.class,
-                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.GTIN_TAKEN));
+                        CatalogException.class, e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.GTIN_TAKEN));
     }
 
     @Test
@@ -231,7 +231,7 @@ class ProductTest {
         assertThat(product.variant(WHITE).skus()).isEmpty();
         assertThatThrownBy(() -> product.removeSku(WHITE, "RN1024-WHT-42", NOW))
                 .isInstanceOfSatisfying(
-                        CatalogItemNotFoundException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.SKU_NOT_FOUND));
     }
 
@@ -244,7 +244,7 @@ class ProductTest {
 
         assertThatThrownBy(() -> product.removeSku(WHITE, "RN1024-WHT-42", NOW))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.SKU_NOT_REMOVABLE));
         assertThat(product.variant(WHITE).skus()).hasSize(1);
     }
@@ -281,7 +281,7 @@ class ProductTest {
         type.ensureCanHoldProducts();
         assertThatThrownBy(group::ensureCanHoldProducts)
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.CATEGORY_NOT_LEAF));
     }
 

@@ -4,7 +4,7 @@ import com.fashionshop.catalog.application.dto.CreateProductCommand;
 import com.fashionshop.catalog.application.dto.ProductView;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.application.port.driving.CreateProductUseCase;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.shared.domain.UuidV7;
@@ -35,7 +35,7 @@ class CreateProductService implements CreateProductUseCase {
         var details = editor.details(command.details());
         // A friendly early answer; the unique constraint still decides when two requests race.
         if (products.existsBySlug(details.slug())) {
-            throw IdentifierTakenException.slug(details.slug());
+            throw CatalogException.slugTaken(details.slug());
         }
         var product = Product.draft(new ProductId(UuidV7.generate(clock)), details, editor.policy(), clock.instant());
         return editor.view(products.save(product));

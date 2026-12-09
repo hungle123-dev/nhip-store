@@ -1,7 +1,7 @@
 package com.fashionshop.catalog.domain.model;
 
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
@@ -28,7 +28,7 @@ enum StatusChange {
     /** The status after this change, or a CAT-22 error when {@code current} is not a valid start. */
     ProductStatus from(ProductStatus current) {
         if (!allowedFrom.contains(current)) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.INVALID_STATUS_CHANGE,
                     "Không thể chuyển sản phẩm từ " + current + " sang " + target + ".",
                     Map.of("action", name(), "from", current.name(), "to", target.name()));

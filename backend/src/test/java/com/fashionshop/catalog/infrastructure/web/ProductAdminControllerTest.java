@@ -18,9 +18,7 @@ import com.fashionshop.catalog.application.port.driving.RemoveSkuUseCase;
 import com.fashionshop.catalog.application.port.driving.UpdateProductDetailsUseCase;
 import com.fashionshop.catalog.application.port.driving.UpdateVariantUseCase;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.ProductId;
 import com.fashionshop.shared.application.Page;
 import com.fashionshop.shared.domain.StaleVersionException;
@@ -143,7 +141,7 @@ class ProductAdminControllerTest {
     @Test
     void unknownProductIs404() {
         var id = UUID.randomUUID();
-        given(productQuery.getProduct(id)).willThrow(CatalogItemNotFoundException.product(new ProductId(id)));
+        given(productQuery.getProduct(id)).willThrow(CatalogException.productNotFound(new ProductId(id)));
 
         var result = mvc.get().uri(PRODUCTS + "/" + id).exchange();
 
@@ -181,7 +179,7 @@ class ProductAdminControllerTest {
     @Test
     void takenVariantCodeIs409() {
         given(addVariant.execute(any()))
-                .willThrow(new IdentifierTakenException(CatalogErrorCode.VARIANT_CODE_TAKEN, "Đã dùng.", "RN1024-WHT"));
+                .willThrow(CatalogException.taken(CatalogErrorCode.VARIANT_CODE_TAKEN, "Đã dùng.", "RN1024-WHT"));
 
         var result = mvc.post()
                 .uri(PRODUCTS + "/" + UUID.randomUUID() + "/variants")
@@ -200,8 +198,7 @@ class ProductAdminControllerTest {
     @Test
     void businessRuleViolationIs422() {
         given(changePrice.execute(any()))
-                .willThrow(
-                        new CatalogRuleViolationException(CatalogErrorCode.INVALID_PRICE, "Giá sale sai.", Map.of()));
+                .willThrow(new CatalogException(CatalogErrorCode.INVALID_PRICE, "Giá sale sai.", Map.of()));
 
         var result = mvc.put()
                 .uri(PRODUCTS + "/" + UUID.randomUUID() + "/variants/RN1024-WHT/price")
@@ -216,7 +213,7 @@ class ProductAdminControllerTest {
 
     @Test
     void unknownColourwayIs404() {
-        given(changePrice.execute(any())).willThrow(CatalogItemNotFoundException.variant("NOT-A-CODE"));
+        given(changePrice.execute(any())).willThrow(CatalogException.variantNotFound("NOT-A-CODE"));
 
         var result = mvc.put()
                 .uri(PRODUCTS + "/" + UUID.randomUUID() + "/variants/not-a-code/price")

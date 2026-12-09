@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fashionshop.catalog.domain.TestImages;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,12 +29,15 @@ class ImageTypeTest {
 
         assertThatThrownBy(() -> ImageType.detect(bytes))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.UNSUPPORTED_IMAGE));
     }
 
     @Test
     void IMG03_aScriptPageIsRefusedWhateverItClaimsToBe() {
-        assertThatThrownBy(() -> ImageType.detect(TestImages.html())).isInstanceOf(CatalogRuleViolationException.class);
+        assertThatThrownBy(() -> ImageType.detect(TestImages.html()))
+                .isInstanceOfSatisfying(
+                        CatalogException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.UNSUPPORTED_IMAGE));
     }
 }

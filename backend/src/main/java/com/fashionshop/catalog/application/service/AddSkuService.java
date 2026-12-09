@@ -4,7 +4,7 @@ import com.fashionshop.catalog.application.dto.AddSkuCommand;
 import com.fashionshop.catalog.application.dto.ProductView;
 import com.fashionshop.catalog.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.application.port.driving.AddSkuUseCase;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.SizeLabel;
 import com.fashionshop.catalog.domain.valueobject.SkuSpec;
 import com.fashionshop.shared.domain.SkuId;
@@ -40,7 +40,7 @@ class AddSkuService implements AddSkuUseCase {
             // After the version check: an outdated request is 412 whatever else is wrong with it (GEN-11).
             var gtin = size.gtin();
             if (gtin != null && products.existsByGtin(gtin)) {
-                throw IdentifierTakenException.gtin(gtin);
+                throw CatalogException.gtinTaken(gtin);
             }
             product.addSku(code, skuId, size, clock.instant());
         });

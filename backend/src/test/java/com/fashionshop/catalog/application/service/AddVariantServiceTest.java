@@ -11,8 +11,7 @@ import static org.mockito.Mockito.never;
 import com.fashionshop.catalog.application.dto.AddVariantCommand;
 import com.fashionshop.catalog.application.dto.PriceInput;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
-import com.fashionshop.catalog.domain.exception.IdentifierTakenException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.VariantCode;
 import com.fashionshop.shared.domain.StaleVersionException;
 import java.util.UUID;
@@ -42,7 +41,7 @@ class AddVariantServiceTest {
 
         assertThatThrownBy(() -> service.execute(command(product.id().value(), Ports.listPrice(2_900_000))))
                 .isInstanceOfSatisfying(
-                        IdentifierTakenException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.VARIANT_CODE_TAKEN));
         then(ports.products).should(never()).save(any());
     }
@@ -54,7 +53,7 @@ class AddVariantServiceTest {
 
         assertThatThrownBy(() -> service.execute(command(unknownProduct, price)))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_PRICE));
         then(ports.products).should(never()).findById(any());
     }

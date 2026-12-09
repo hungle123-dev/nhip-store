@@ -16,7 +16,7 @@ import com.fashionshop.catalog.application.dto.RemoveImageCommand;
 import com.fashionshop.catalog.application.event.ImageRemoved;
 import com.fashionshop.catalog.domain.CatalogFixtures;
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.model.Product;
 import com.fashionshop.catalog.domain.model.ProductStatus;
 import com.fashionshop.catalog.domain.valueobject.ImageId;
@@ -57,7 +57,7 @@ class RemoveImageServiceTest {
 
         assertThatThrownBy(() -> service.execute(command(product, image.id().value(), product.version())))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.NOT_ENOUGH_IMAGES));
         then(events).should(never()).publishEvent(any());
         then(ports.products).should(never()).save(any());

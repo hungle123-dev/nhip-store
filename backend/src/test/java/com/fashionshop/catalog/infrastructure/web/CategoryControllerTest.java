@@ -5,7 +5,7 @@ import static org.mockito.BDDMockito.given;
 
 import com.fashionshop.catalog.application.dto.CategoryNodeView;
 import com.fashionshop.catalog.application.port.driving.CategoryMenuUseCase;
-import com.fashionshop.catalog.domain.exception.CatalogItemNotFoundException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.shared.security.SecurityConfigTestAccess;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -65,7 +65,7 @@ class CategoryControllerTest {
 
     @Test
     void NAV04_anUnknownPathIs404() {
-        given(menu.getCategory("giay/khong-co")).willThrow(CatalogItemNotFoundException.category("giay/khong-co"));
+        given(menu.getCategory("giay/khong-co")).willThrow(CatalogException.categoryPathNotFound("giay/khong-co"));
 
         var result = mvc.get().uri("/api/v1/categories/giay/khong-co").exchange();
 

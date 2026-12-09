@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.function.BiConsumer;
@@ -67,7 +67,7 @@ class ProductStatusTransitionTest {
             return;
         }
         assertThatThrownBy(() -> action.apply.accept(product, LATER))
-                .isInstanceOfSatisfying(CatalogRuleViolationException.class, e -> {
+                .isInstanceOfSatisfying(CatalogException.class, e -> {
                     assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_STATUS_CHANGE);
                     assertThat(e.arguments())
                             .containsEntry("action", action.name())
@@ -96,7 +96,7 @@ class ProductStatusTransitionTest {
 
         assertThatThrownBy(() -> incomplete.publish(POLICY, LATER))
                 .isInstanceOfSatisfying(
-                        CatalogRuleViolationException.class,
+                        CatalogException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.INVALID_STATUS_CHANGE));
     }
 }

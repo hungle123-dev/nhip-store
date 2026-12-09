@@ -1,7 +1,7 @@
 package com.fashionshop.catalog.domain.model;
 
 import com.fashionshop.catalog.domain.exception.CatalogErrorCode;
-import com.fashionshop.catalog.domain.exception.CatalogRuleViolationException;
+import com.fashionshop.catalog.domain.exception.CatalogException;
 import com.fashionshop.catalog.domain.valueobject.CategoryId;
 import com.fashionshop.catalog.domain.valueobject.CategoryPath;
 import java.util.Map;
@@ -53,7 +53,7 @@ public final class Category {
     /** Products hang on a type ({@code giay/chay-bo}), never on a group ({@code giay}), so filters stay exact. */
     public void ensureCanHoldProducts() {
         if (parentId == null) {
-            throw new CatalogRuleViolationException(
+            throw new CatalogException(
                     CatalogErrorCode.CATEGORY_NOT_LEAF,
                     "Hãy chọn loại cụ thể (ví dụ giay/chay-bo), không chọn nhóm " + path + ".",
                     Map.of("category", path.value()));
