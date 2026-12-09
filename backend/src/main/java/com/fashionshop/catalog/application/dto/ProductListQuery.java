@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * CAT-24, CAT-28, CAT-29: which page of the back-office product list, narrowed by status and by text.
  *
- * @param page already clamped by the web layer (GEN-07)
+ * @param page which page; {@code PageRequest} clamps it (GEN-07)
  * @param statuses status names to keep; empty means every status
  * @param text matched against name and slug, ignoring case and accents; blank means no search
  */

@@ -2,7 +2,7 @@ package com.fashionshop.inventory.infrastructure.web;
 
 import com.fashionshop.inventory.application.dto.LowStockQuery;
 import com.fashionshop.inventory.application.port.driving.StockQueryUseCase;
-import com.fashionshop.shared.web.PageQuery;
+import com.fashionshop.shared.application.PageRequest;
 import com.fashionshop.shared.web.PageResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.jspecify.annotations.Nullable;
@@ -30,7 +30,7 @@ class LowStockController {
     PageResponse<LowStockResponse> lowStock(
             @RequestParam(required = false) @Nullable Integer page,
             @RequestParam(required = false) @Nullable Integer size) {
-        var query = new LowStockQuery(PageQuery.of(page, size).toRequest());
+        var query = new LowStockQuery(PageRequest.of(page, size));
         return PageResponse.from(stockQuery.listLowStock(query)).map(LowStockResponse::from);
     }
 }
