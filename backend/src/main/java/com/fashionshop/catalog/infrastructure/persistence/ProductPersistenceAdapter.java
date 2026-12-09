@@ -82,8 +82,8 @@ class ProductPersistenceAdapter implements ProductRepositoryPort {
     }
 
     /**
-     * Two admins passed the "exists?" check at the same moment; the database constraint is the real guard
-     * (lesson G4.07 6.4). Handled, so WARN; any other violation is a bug and goes up unchanged.
+     * Two admins passed the "exists?" check at the same moment; the database constraint is the real guard. Handled, so
+     * WARN; any other violation is a bug and goes up unchanged.
      */
     private static RuntimeException translate(DataIntegrityViolationException e) {
         if (e.getCause() instanceof ConstraintViolationException violation && violation.getConstraintName() != null) {

@@ -16,8 +16,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The back-office product list (CAT-24, CAT-28, CAT-29) in plain SQL, two statements per page: the total,
- * then the page's rows. JPA would load every product with its colourways only to count them (N+1, lesson
- * G4.04 10.2).
+ * then the page's rows. JPA would load every product with its colourways only to count them (N+1).
  *
  * <p>The SQL below is fixed; only parameter values change. A filter that is not asked for switches itself off
  * inside the SQL ({@code :anyStatus OR …}, {@code :text IS NULL OR …}) instead of Java gluing pieces of SQL

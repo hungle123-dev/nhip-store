@@ -41,7 +41,7 @@ class AddImageServiceTest {
     @Test
     void IMG01_storesTheFileThenSavesTheProductWithTheImageLast() {
         var product = ports.stored(withWhite());
-        var file = new BytesImageFile(TestImages.webp());
+        var file = new BytesImageFileInput(TestImages.webp());
 
         var view = service.execute(command(product, null, file));
 
@@ -58,7 +58,7 @@ class AddImageServiceTest {
     void IMG03_aFileThatIsNotAnImageIsRefusedBeforeAnythingIsStored() {
         var product = ports.stored(withWhite());
 
-        assertThatThrownBy(() -> service.execute(command(product, null, new BytesImageFile(TestImages.html()))))
+        assertThatThrownBy(() -> service.execute(command(product, null, new BytesImageFileInput(TestImages.html()))))
                 .isInstanceOfSatisfying(
                         CatalogRuleViolationException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.UNSUPPORTED_IMAGE));
@@ -70,11 +70,11 @@ class AddImageServiceTest {
     void IMG04_aFullColourwayStoresNothing() {
         var product = ports.stored(withWhite());
         for (int i = 0; i < 8; i++) {
-            service.execute(command(product, null, new BytesImageFile(TestImages.png())));
+            service.execute(command(product, null, new BytesImageFileInput(TestImages.png())));
         }
         clearInvocations(ports.images, ports.products);
 
-        assertThatThrownBy(() -> service.execute(command(product, null, new BytesImageFile(TestImages.png()))))
+        assertThatThrownBy(() -> service.execute(command(product, null, new BytesImageFileInput(TestImages.png()))))
                 .isInstanceOfSatisfying(
                         CatalogRuleViolationException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CatalogErrorCode.TOO_MANY_IMAGES));
@@ -85,13 +85,17 @@ class AddImageServiceTest {
     void IMG10_anOutdatedVersionStoresNothing() {
         var product = ports.stored(withWhite());
         var outdated = new AddImageCommand(
-                product.id().value(), product.version() + 1, "NR-WHT", null, new BytesImageFile(TestImages.jpeg()));
+                product.id().value(),
+                product.version() + 1,
+                "NR-WHT",
+                null,
+                new BytesImageFileInput(TestImages.jpeg()));
 
         assertThatThrownBy(() -> service.execute(outdated)).isInstanceOf(StaleVersionException.class);
         then(ports.images).should(never()).store(any(), any(), any());
     }
 
-    private static AddImageCommand command(Product product, @Nullable String alt, BytesImageFile file) {
+    private static AddImageCommand command(Product product, @Nullable String alt, BytesImageFileInput file) {
         return new AddImageCommand(product.id().value(), product.version(), "NR-WHT", alt, file);
     }
 

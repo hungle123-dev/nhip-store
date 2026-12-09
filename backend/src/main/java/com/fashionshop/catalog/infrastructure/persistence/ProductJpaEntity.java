@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The {@code catalog.products} row. Shaped like the table, holds no rules: those live in the domain
- * {@code Product}, and {@code ProductMapper} copies between the two (lesson G3.07 8.4).
+ * {@code Product}, and {@code ProductMapper} copies between the two.
  */
 @Entity
 @Table(schema = "catalog", name = "products")

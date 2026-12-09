@@ -3,7 +3,7 @@ package com.fashionshop.catalog.infrastructure.storage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fashionshop.IntegrationTest;
-import com.fashionshop.catalog.application.dto.ImageFile;
+import com.fashionshop.catalog.application.dto.ImageFileInput;
 import com.fashionshop.catalog.domain.TestImages;
 import com.fashionshop.catalog.domain.valueobject.ImageId;
 import com.fashionshop.catalog.domain.valueobject.ImageType;
@@ -20,10 +20,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /** The adapter against a real S3 API (S3Mock in Testcontainers, ADR-0012). */
 @IntegrationTest
-class S3ImageStorageIT {
+class S3ImageStorageAdapterIT {
 
     @Autowired
-    S3ImageStorage storage;
+    S3ImageStorageAdapter storage;
 
     @Test
     void IMG09_aStoredFileCanBeLoadedFromItsPublicUrl() throws Exception {
@@ -40,7 +40,7 @@ class S3ImageStorageIT {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isEqualTo(bytes);
         assertThat(response.headers().firstValue("Content-Type")).hasValue("image/webp");
-        assertThat(response.headers().firstValue("Cache-Control")).hasValue(S3ImageStorage.CACHE_CONTROL);
+        assertThat(response.headers().firstValue("Cache-Control")).hasValue(S3ImageStorageAdapter.CACHE_CONTROL);
     }
 
     @Test
@@ -73,8 +73,8 @@ class S3ImageStorageIT {
                 .endsWith(".jpg");
     }
 
-    private static ImageFile file(byte[] bytes) {
-        return new ImageFile() {
+    private static ImageFileInput file(byte[] bytes) {
+        return new ImageFileInput() {
             @Override
             public long size() {
                 return bytes.length;

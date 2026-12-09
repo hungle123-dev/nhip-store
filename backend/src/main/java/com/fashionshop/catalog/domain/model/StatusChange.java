@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The status table of US-22, one row per admin action: where it may start and where it ends (lesson G3.05
- * 3.3). Any other start is a wrong move, not a no-op (CAT-22): the admin's screen is out of date, and they
+ * The status table of US-22, one row per admin action: where it may start and where it ends. Any other start is a wrong
+ * move, not a no-op (CAT-22): the admin's screen is out of date, and they
  * should hear about it.
  */
 enum StatusChange {

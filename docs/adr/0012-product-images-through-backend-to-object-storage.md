@@ -33,7 +33,7 @@
 
 ## Quyết định
 Chọn **(4)**.
-- **Port:** `ImageStoragePort` (driven) ở `catalog.application.port.driven`. Application không biết S3; adapter `S3ImageStorage` nằm ở `catalog.infrastructure.storage`.
+- **Port:** `ImageStoragePort` (driven) ở `catalog.application.port.driven`. Application không biết S3; adapter `S3ImageStorageAdapter` nằm ở `catalog.infrastructure.storage`.
 - **Thư viện:** AWS SDK for Java v2 (`s3`). Cùng một client nói chuyện với R2 (production) và S3Mock (máy local, test tích hợp) chỉ bằng cách đổi `endpoint`; dùng kiểu đường dẫn (path-style) cho S3Mock.
 - **Thay R2 ở máy local và trong test:** `adobe/s3mock`, ghim phiên bản. Dự định ban đầu là MinIO, nhưng từ cuối 2025 MinIO không còn phát hành image Docker công khai (`minio/minio` không kéo được nữa). S3Mock nhỏ, tạo bucket lúc khởi động, cho đọc không cần đăng nhập giống bucket công khai của R2, và giữ nguyên `Content-Type`, `Cache-Control` của object.
 - **Key bất biến:** `products/{productId}/{imageId}.{jpg|png|webp}`. Mỗi lần tải lên là một ID mới, nên một key không bao giờ đổi nội dung. Object được ghi kèm `Cache-Control: public, max-age=31536000, immutable` (bài G9.01 §7.3).

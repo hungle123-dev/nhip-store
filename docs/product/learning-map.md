@@ -112,7 +112,7 @@ Những bài không gắn với một mốc mà dùng suốt dự án: G1.06–G
 | 404 thay 403 để không lộ sự tồn tại | G8.03 §5.3; G8.01 §4 | Nháp và đã lưu trữ trả 404 | INV-11, PDP-04 (5b-1) |
 | Kiểm dữ liệu vào ở biên, kiểm nội dung file | G8.05 §2 | Bean Validation; ảnh kiểm magic bytes | GEN-03, IMG-02 → IMG-04 |
 | Không lộ nhiều hơn cần thiết | G8.05 §7 | Khách thấy mức tồn, không thấy số | INV-11 |
-| Object storage | G6.04 §5 | `S3ImageStorage` | IMG-01, IMG-09, [ADR-0012](../adr/0012-product-images-through-backend-to-object-storage.md) |
+| Object storage | G6.04 §5 | `S3ImageStorageAdapter` | IMG-01, IMG-09, [ADR-0012](../adr/0012-product-images-through-backend-to-object-storage.md) |
 | Concurrency trên DB thật | G0.15 §3, §12 | 50 luồng đổi tồn cùng lúc | INV-06 |
 | Chuẩn hóa, khóa, quan hệ | G0.17 §3–§5 | ERD catalog, inventory | CAT-06, INV-05 |
 

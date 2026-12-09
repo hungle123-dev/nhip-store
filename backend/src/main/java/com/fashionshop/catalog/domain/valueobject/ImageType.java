@@ -7,8 +7,8 @@ import java.util.Map;
 
 /**
  * The image formats the shop accepts (BR-63, IMG-03), recognised by the first bytes of the file. The file
- * name and the {@code Content-Type} header are chosen by the client, so neither is trusted (lesson G8.05
- * 2.2, G8.01 6.5): an HTML page labelled {@code image/png} would otherwise be stored and served back.
+ * name and the {@code Content-Type} header are chosen by the client, so neither is trusted: an HTML page labelled
+ * {@code image/png} would otherwise be stored and served back.
  */
 public enum ImageType {
     JPEG("jpg", "image/jpeg"),
@@ -32,8 +32,7 @@ public enum ImageType {
     }
 
     /**
-     * An allowlist: anything that is not one of the three known signatures is refused, whatever it is
-     * (lesson G8.05 2.2).
+     * An allowlist: anything that is not one of the three known signatures is refused, whatever it is.
      *
      * @param header the first {@link #HEADER_LENGTH} bytes of the file, or all of it if shorter
      */
